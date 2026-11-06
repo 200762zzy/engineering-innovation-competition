@@ -1,0 +1,48 @@
+# ── 本地临时与工具 ─────────────────────────────
+.tools/
+.tmp/
+tmp/
+*.tmp
+*.log
+
+# ── PDF 渲染产物（由 office-render 生成，体积大且可复现）──
+assets/_render/
+assets/render/
+*.render.png
+
+# ── Python ────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# ── Node ──────────────────────────────────────
+node_modules/
+.pnpm-store/
+
+# ── 机械/电气设计中间文件 ──────────────────────
+*.SLDPRT~
+*.bak
+*.bak.*
+~$*
+*.lck
+*.dwl
+*.dwl2
+
+# ── 编译与构建输出 ────────────────────────────
+build/
+dist/
+out/
+*.exe
+*.dll
+*.o
+*.obj
+
+# ── 操作系统 / 编辑器 ─────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
