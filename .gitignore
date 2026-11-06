@@ -1,3 +1,8 @@
+# ── 本机 Git 通道临时文件（与机器绑定，不入库）──
+.git-ca-bundle.pem
+.git-ssh.cmd
+.known_hosts
+
 # ── 本地临时与工具 ─────────────────────────────
 .tools/
 .tmp/
