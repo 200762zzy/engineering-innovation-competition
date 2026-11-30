@@ -1,10 +1,11 @@
 """把 STL 渲染成等轴测预览图，用于肉眼确认几何是否合理。"""
 import math
 import os
+import sys
 from PIL import Image, ImageDraw
 
-STL = r"F:\Engineering Innovation Competition\cad\jig_corner_clamp.stl"
-OUT = r"F:\Engineering Innovation Competition\cad\jig_corner_preview.png"
+STL = sys.argv[1] if len(sys.argv) > 1 else r"F:\Engineering Innovation Competition\cad\jig_corner_clamp.stl"
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.splitext(STL)[0] + "_preview.png"
 
 tris = []
 cur = []
@@ -66,6 +67,6 @@ for _, i, shade in order:
     pts = [to_screen(p) for p in proj[i]]
     c = int(60 + 175 * shade)
     d.polygon(pts, fill=(c, int(c * 0.97), int(c * 0.9)), outline=(40, 40, 45))
-d.text((14, 12), "jig_corner_clamp.stl  3-way corner, arm 60 mm, section 24.6 mm, bore 20.6 sq", fill=(20, 20, 20))
+d.text((14, 12), os.path.basename(STL) + "   bbox %dx%dx%d mm" % (max(xs)-min(xs), max(ys)-min(ys), max(zs)-min(zs)), fill=(20, 20, 20))
 img.save(OUT)
 print("saved", OUT)
