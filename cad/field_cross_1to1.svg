@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2400mm" height="2400mm" viewBox="0 0 2400 2400">
+  <title>2027 工创赛 智能搬运 场地十字车道 1:1 模板</title>
+
+  <rect x="0" y="0" width="2400" height="2400" fill="#ffffff"/>
+
+  <!-- 十字车道：宽 400，居中 -->
+  <rect x="0" y="1000" width="2400" height="400" fill="#9e9e9e"/>
+  <rect x="1000" y="0" width="400" height="2400" fill="#9e9e9e"/>
+
+  <!-- 中心线 -->
+  <line x1="1200" y1="0" x2="1200" y2="2400" stroke="#ff3b30" stroke-width="6" stroke-dasharray="50 40" opacity="0.85"/>
+  <line x1="0" y1="1200" x2="2400" y2="1200" stroke="#ff3b30" stroke-width="6" stroke-dasharray="50 40" opacity="0.85"/>
+
+  <!-- 外框 -->
+  <rect x="0" y="0" width="2400" height="2400" fill="none" stroke="#000000" stroke-width="8"/>
+
+  <!-- 顶部刻度：每 200 mm -->
+  <g stroke="#000" stroke-width="4">
+    <line x1="200" y1="0" x2="200" y2="60"/><line x1="400" y1="0" x2="400" y2="60"/>
+    <line x1="600" y1="0" x2="600" y2="60"/><line x1="800" y1="0" x2="800" y2="60"/>
+    <line x1="1600" y1="0" x2="1600" y2="60"/><line x1="1800" y1="0" x2="1800" y2="60"/>
+    <line x1="2000" y1="0" x2="2000" y2="60"/><line x1="2200" y1="0" x2="2200" y2="60"/>
+  </g>
+  <!-- 左侧刻度 -->
+  <g stroke="#000" stroke-width="4">
+    <line x1="0" y1="200" x2="60" y2="200"/><line x1="0" y1="400" x2="60" y2="400"/>
+    <line x1="0" y1="600" x2="60" y2="600"/><line x1="0" y1="800" x2="60" y2="800"/>
+    <line x1="0" y1="1600" x2="60" y2="1600"/><line x1="0" y1="1800" x2="60" y2="1800"/>
+    <line x1="0" y1="2000" x2="60" y2="2000"/><line x1="0" y1="2200" x2="60" y2="2200"/>
+  </g>
+
+  <!-- 尺寸标注 -->
+  <g font-family="Microsoft YaHei, SimHei, sans-serif" fill="#000000">
+    <line x1="0" y1="2360" x2="2400" y2="2360" stroke="#000" stroke-width="4"/>
+    <text x="1200" y="2335" font-size="60" text-anchor="middle">2400 mm</text>
+
+    <line x1="2340" y1="0" x2="2340" y2="2400" stroke="#000" stroke-width="4"/>
+    <text x="2300" y="1230" font-size="60" text-anchor="middle" transform="rotate(-90 2300 1230)">2400 mm</text>
+
+    <text x="500" y="1180" font-size="64" text-anchor="middle" font-weight="bold">400</text>
+    <text x="500" y="1250" font-size="44" text-anchor="middle">车道宽</text>
+
+    <text x="1200" y="1180" font-size="44" text-anchor="middle" fill="#ffffff">十字中心</text>
+  </g>
+
+  <!-- 说明区（左上白区） -->
+  <g font-family="Microsoft YaHei, SimHei, sans-serif" font-size="52" fill="#111111">
+    <text x="70" y="150" font-weight="bold" font-size="66">2027 工创赛 · 智能搬运</text>
+    <text x="70" y="230">场地十字车道 1:1 模板</text>
+    <text x="70" y="330" font-size="46">外框 2400 × 2400 mm</text>
+    <text x="70" y="400" font-size="46">十字车道宽 400 mm，居中</text>
+    <text x="70" y="470" font-size="46">红虚线为中线，便于对中张贴</text>
+    <text x="70" y="570" font-size="42" fill="#c00000">本图只保证外框与车道尺寸；</text>
+    <text x="70" y="630" font-size="42" fill="#c00000">各功能区位置以官方图 1 为准</text>
+    <text x="70" y="730" font-size="42">依据：21-2027智能+赛道-命题与运行 p.3</text>
+    <text x="70" y="790" font-size="42">打印：A0 以上或喷绘；无绘图仪</text>
+    <text x="70" y="850" font-size="42">时按标注尺寸用胶带放样</text>
+  </g>
+</svg>
