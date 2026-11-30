@@ -10,6 +10,17 @@ tmp/
 *.tmp
 *.log
 
+# ── 大型三维模型（装配体/STEP 动辄上百 MB，超 GitHub 100 MB 限制）──
+# 单个零件 STL 可以入库；整套装配体请放网盘，或改用 Git LFS
+*.STEP
+*.step
+*.STP
+*.stp
+*.SLDASM
+*.sldasm
+*.x_t
+*.3mf
+
 # ── PDF 渲染产物（由 office-render 生成，体积大且可复现）──
 assets/_render/
 assets/render/
