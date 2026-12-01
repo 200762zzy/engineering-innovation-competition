@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二维码任务码解析 · 智能搬运</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#182028; --line:#2a3642; --txt:#dbe6f0; --dim:#7f93a6;
+    --accent:#3aa2ff; --warn:#ffb020;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-size:15px;
+       font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  header{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;
+         align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{font-size:19px;margin:0;font-weight:600}
+  header .sub{color:var(--dim);font-size:13px}
+  .bar{display:flex;gap:10px;align-items:center;padding:14px 22px;flex-wrap:wrap}
+  input#code{background:#22303c;color:#ffd166;border:1px solid var(--line);border-radius:8px;
+             padding:9px 14px;font-family:Consolas,monospace;font-size:19px;letter-spacing:1.5px;
+             width:260px;text-align:center}
+  button{background:#22303c;color:var(--txt);border:1px solid var(--line);border-radius:7px;
+         padding:9px 16px;font-size:14.5px;cursor:pointer;font-family:inherit}
+  button:hover{background:#2c3d4d}
+  button.primary{background:#1d4e7a;border-color:var(--accent);color:#fff}
+  .main{padding:0 22px 24px;display:grid;grid-template-columns:1fr 320px;gap:16px}
+  @media(max-width:1000px){.main{grid-template-columns:1fr}}
+
+  .groups{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  @media(max-width:820px){.groups{grid-template-columns:repeat(2,1fr)}}
+  .grp{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;
+       opacity:.35;transition:.35s;position:relative}
+  .grp.on{opacity:1;border-color:var(--accent);box-shadow:0 0 0 1px rgba(58,162,255,.35)}
+  .grp .k{font-size:12px;color:var(--dim);letter-spacing:.06em;margin-bottom:6px}
+  .grp .v{font-family:Consolas,monospace;font-size:26px;letter-spacing:4px;color:#ffd166}
+  .grp .d{font-size:12.5px;color:var(--dim);margin-top:8px;line-height:1.6;min-height:34px}
+
+  .lane{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        padding:14px 16px;margin-bottom:14px;opacity:.35;transition:.35s}
+  .lane.on{opacity:1;border-color:#3d5163}
+  .lane h3{margin:0 0 12px;font-size:14px;color:#8fc4ef;font-weight:600}
+  .flow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .chips{display:flex;gap:10px}
+  .chip{width:74px;text-align:center;transform:scale(.6);opacity:0;
+        transition:transform .3s cubic-bezier(.2,1.4,.5,1), opacity .3s}
+  .chip.in{transform:scale(1);opacity:1}
+  .chip .dot{width:52px;height:52px;border-radius:50%;margin:0 auto 6px;
+             border:2px solid rgba(255,255,255,.35);box-shadow:0 3px 10px rgba(0,0,0,.35)}
+  .chip .nm{font-size:12px;color:var(--txt)}
+  .chip .no{font-size:11px;color:var(--dim);font-family:Consolas}
+  .arrow{color:#5c7085;font-size:22px}
+  .rings{display:flex;gap:10px}
+  .ring{width:58px;height:58px;border-radius:50%;border:2px dashed #3d5163;
+        display:flex;align-items:center;justify-content:center;color:#7f93a6;
+        font-family:Consolas;font-size:18px;transition:.3s}
+  .ring.hit{border-style:solid;border-color:#ffd166;color:#ffd166;
+            box-shadow:0 0 14px rgba(255,209,102,.45)}
+  .stacknote{font-size:12.5px;color:var(--warn);margin-top:10px}
+
+  .side{display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px}
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--dim);font-weight:600;letter-spacing:.06em}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{padding:5px 4px;border-bottom:1px solid #212b35}
+  td:first-child{width:30px}
+  .sw{width:16px;height:16px;border-radius:4px;display:inline-block;vertical-align:-3px;
+      border:1px solid rgba(255,255,255,.25)}
+  .tip{font-size:13px;color:var(--dim);line-height:1.85}
+  .tip b{color:var(--txt)}
+  .tip code{background:#22303c;padding:1px 5px;border-radius:4px;color:#ffd166;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>二维码任务码解析</h1>
+  <span class="sub">四组三位数 · 颜色 + 顺序 + 位置 —— 扫描后必须显式显示出来</span>
+</header>
+
+<div class="bar">
+  <span style="color:var(--dim);font-size:13.5px">任务码</span>
+  <input id="code" value="156+123+516+231" spellcheck="false">
+  <button class="primary" id="go">▶ 解析</button>
+  <button id="rand">随机生成</button>
+  <span id="err" style="color:#ff8a80;font-size:13px"></span>
+</div>
+
+<div class="main">
+  <div>
+    <div class="groups">
+      <div class="grp" id="g1">
+        <div class="k">第 1 组</div><div class="v" id="v1">—</div>
+        <div class="d">第 1 批三个物料的<b>颜色与搬运顺序</b></div>
+      </div>
+      <div class="grp" id="g2">
+        <div class="k">第 2 组</div><div class="v" id="v2">—</div>
+        <div class="d">第 1 批物料在<b>粗加工区/暂存区</b>的放置位置</div>
+      </div>
+      <div class="grp" id="g3">
+        <div class="k">第 3 组</div><div class="v" id="v3">—</div>
+        <div class="d">第 2 批三个物料的<b>颜色与搬运顺序</b></div>
+      </div>
+      <div class="grp" id="g4">
+        <div class="k">第 4 组</div><div class="v" id="v4">—</div>
+        <div class="d">第 2 批物料在<b>粗加工区</b>的放置位置</div>
+      </div>
+    </div>
+
+    <div class="lane" id="lane1">
+      <h3>第 1 批 · 搬运顺序 → 落环位置</h3>
+      <div class="flow">
+        <div class="chips" id="c1"></div>
+        <div class="arrow">→</div>
+        <div class="rings" id="r1">
+          <div class="ring" data-r="1">①</div>
+          <div class="ring" data-r="2">②</div>
+          <div class="ring" data-r="3">③</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lane" id="lane2">
+      <h3>第 2 批 · 搬运顺序 → 落环位置（暂存区需码垛在第 1 批上方）</h3>
+      <div class="flow">
+        <div class="chips" id="c2"></div>
+        <div class="arrow">→</div>
+        <div class="rings" id="r2">
+          <div class="ring" data-r="1">①</div>
+          <div class="ring" data-r="2">②</div>
+          <div class="ring" data-r="3">③</div>
+        </div>
+      </div>
+      <div class="stacknote">⚠ 手册原文第 4 组只写「第 2 批在粗加工区的放置位置」；暂存区码垛位置是否同样按第 4 组，需以现场裁判说明为准。</div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>色号对照</h2>
+      <table>
+        <tr><td><span class="sw" style="background:#e74c3c"></span></td><td>红</td><td style="color:#7f93a6">1 · ABS</td></tr>
+        <tr><td><span class="sw" style="background:#f1c40f"></span></td><td>黄</td><td style="color:#7f93a6">2 · ABS</td></tr>
+        <tr><td><span class="sw" style="background:#3498db"></span></td><td>蓝</td><td style="color:#7f93a6">3 · ABS</td></tr>
+        <tr><td><span class="sw" style="background:#2ecc71"></span></td><td>绿</td><td style="color:#7f93a6">4 · ABS</td></tr>
+        <tr><td><span class="sw" style="background:#2c3e50"></span></td><td>黑</td><td style="color:#7f93a6">5 · ABS</td></tr>
+        <tr><td><span class="sw" style="background:#85d3f2"></span></td><td>浅蓝</td><td style="color:#7f93a6">6 · PLA</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>要点</h2>
+      <div class="tip">
+        <b>1. 位置组不是颜色</b><br>
+        第 2/4 组的数字是<b>环号</b>（1、2、3），不是色号——最容易看错。
+        <br><br>
+        <b>2. 顺序是搬运顺序</b><br>
+        第 1/3 组三位数的<b>先后</b>就是抓取顺序，不是随便放的顺序。
+        <br><br>
+        <b>3. 必须显示出来</b><br>
+        规则要求机器人<b>亮光显示全部任务码与完成情况</b>，字高 ≥12 mm。
+        读到不显示，这 1 分就没了。
+        <br><br>
+        <b>4. 示例</b><br>
+        <code>156+123</code> = 第 1 批 红→黑→浅蓝，分别放 1、2、3 号环。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+const COLORS = {
+  1: {name:'红',   hex:'#e74c3c'},
+  2: {name:'黄',   hex:'#f1c40f'},
+  3: {name:'蓝',   hex:'#3498db'},
+  4: {name:'绿',   hex:'#2ecc71'},
+  5: {name:'黑',   hex:'#2c3e50'},
+  6: {name:'浅蓝', hex:'#85d3f2'}
+};
+
+const $ = id => document.getElementById(id);
+const timers = [];
+let seq = 0;
+
+function clearTimers(){ timers.forEach(t=>clearTimeout(t)); timers.length = 0; }
+function after(ms, fn){ const id = seq++; timers.push(setTimeout(fn, ms)); return id; }
+
+function reset(){
+  clearTimers();
+  ['g1','g2','g3','g4','lane1','lane2'].forEach(id=>$(id).classList.remove('on'));
+  ['v1','v2','v3','v4'].forEach(id=>$(id).textContent = '—');
+  $('c1').innerHTML = ''; $('c2').innerHTML = '';
+  document.querySelectorAll('.ring').forEach(r=>r.classList.remove('hit'));
+  $('err').textContent = '';
+}
+
+function parseCode(raw){
+  const s = raw.trim().replace(/\s+/g,'');
+  const parts = s.split('+');
+  if (parts.length !== 4) return {error:'必须是 4 组，用 + 连接'};
+  for (const p of parts){
+    if (!/^\d{3}$/.test(p)) return {error:'每组必须是 3 位数字：' + p};
+  }
+  const col1 = parts[0].split('').map(Number);
+  const pos1 = parts[1].split('').map(Number);
+  const col2 = parts[2].split('').map(Number);
+  const pos2 = parts[3].split('').map(Number);
+
+  const bad = [];
+  col1.concat(col2).forEach(d=>{ if (!COLORS[d]) bad.push('色号 ' + d); });
+  pos1.concat(pos2).forEach(d=>{ if (d < 1 || d > 3) bad.push('环号 ' + d); });
+  if (bad.length) return {error:'非法取值：' + bad.join('、')};
+
+  return {parts, col1, pos1, col2, pos2};
+}
+
+function buildChips(container, colors, positions, delay){
+  container.innerHTML = '';
+  colors.forEach((c, i)=>{
+    const el = document.createElement('div');
+    el.className = 'chip';
+    el.innerHTML = '<div class="dot" style="background:'+COLORS[c].hex+'"></div>' +
+                   '<div class="nm">'+COLORS[c].name+'</div>' +
+                   '<div class="no">色号 '+c+' → 环 '+positions[i]+'</div>';
+    container.appendChild(el);
+    after(delay + i*260, ()=> el.classList.add('in'));
+  });
+}
+
+function hitRing(laneId, idx, delay){
+  const rings = $(laneId).querySelectorAll('.ring');
+  after(delay, ()=>{
+    rings.forEach(r=>r.classList.remove('hit'));
+    rings[idx].classList.add('hit');
+  });
+}
+
+function run(){
+  reset();
+  const raw = $('code').value;
+  const r = parseCode(raw);
+  if (r.error){
+    $('err').textContent = '✗ ' + r.error;
+    return;
+  }
+
+  // ① 第 1 组
+  after(150, ()=>{
+    $('g1').classList.add('on'); $('v1').textContent = r.parts[0];
+  });
+  after(550, ()=>{
+    buildChips($('c1'), r.col1, r.pos1, 0);
+    $('lane1').classList.add('on');
+  });
+
+  // ② 第 2 组：环位依次点亮
+  after(1600, ()=>{
+    $('g2').classList.add('on'); $('v2').textContent = r.parts[1];
+  });
+  r.pos1.forEach((p, i)=> hitRing('r1', p-1, 1900 + i*300));
+
+  // ③ 第 3 组
+  after(3000, ()=>{
+    $('g3').classList.add('on'); $('v3').textContent = r.parts[2];
+  });
+  after(3350, ()=>{
+    buildChips($('c2'), r.col2, r.pos2, 0);
+    $('lane2').classList.add('on');
+  });
+
+  // ④ 第 4 组
+  after(4400, ()=>{
+    $('g4').classList.add('on'); $('v4').textContent = r.parts[3];
+  });
+  r.pos2.forEach((p, i)=> hitRing('r2', p-1, 4700 + i*300));
+}
+
+function randomCode(){
+  const pick = () => 1 + Math.floor(Math.random()*6);
+  const perm = () => [1,2,3].sort(()=>Math.random()-0.5).join('');
+  const g1 = [pick(), pick(), pick()].join('');
+  const g3 = [pick(), pick(), pick()].join('');
+  $('code').value = g1 + '+' + perm() + '+' + g3 + '+' + perm();
+  run();
+}
+
+$('go').addEventListener('click', run);
+$('rand').addEventListener('click', randomCode);
+$('code').addEventListener('keydown', e=>{ if (e.key === 'Enter') run(); });
+
+run();
+})();
+</script>
+</body>
+</html>

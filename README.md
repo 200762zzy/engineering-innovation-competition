@@ -44,6 +44,8 @@
 | 江西省赛什么时候 | [docs/08-江西省赛](docs/08-江西省赛.md) |
 | 每周有什么新消息 | [news/](news/README.md)（脚本自动更新） |
 | 想边看动画边学 CAN | [教学/can-frame.html](教学/can-frame.html)（双击打开，离线可用） |
+| 想知道 3 分钟够不够跑完 | [教学/field-route.html](教学/field-route.html)（拖滑条算总时间） |
+| 看不懂任务码怎么读 | [教学/task-code.html](教学/task-code.html)（逐组拆解） |
 | 报名、组队、奖项规则 | [docs/04-参赛规则与奖项](docs/04-参赛规则与奖项.md) |
 | 怎么提交、谁能改哪个目录 | [docs/11-推送规矩](docs/11-推送规矩.md) |
 | 赛事背景、赛制、往届沿革 | [docs/01](docs/01-赛事概览.md)、[docs/02](docs/02-赛制与赛程.md)、[docs/03](docs/03-赛道与赛项.md) |

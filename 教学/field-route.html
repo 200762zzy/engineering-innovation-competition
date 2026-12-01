@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>场地走位与时间预算 · 智能搬运</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#182028; --line:#2a3642; --txt:#dbe6f0; --dim:#7f93a6;
+    --lane:#9aa3ab; --yellow:#f5edc8; --start:#2f5fd0; --ok:#27c93f; --bad:#ff5f56;
+    --robot:#ff9f43; --accent:#3aa2ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-size:15px;
+       font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  header{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;
+         align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{font-size:19px;margin:0;font-weight:600}
+  header .sub{color:var(--dim);font-size:13px}
+  .wrap{display:grid;grid-template-columns:1fr 400px;gap:14px;padding:14px}
+  @media(max-width:1080px){.wrap{grid-template-columns:1fr}}
+  .stage,.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  .stage{padding:10px}
+  canvas{width:100%;display:block;border-radius:6px}
+  .side{display:flex;flex-direction:column;gap:12px}
+  .card{padding:12px}
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--dim);font-weight:600;letter-spacing:.06em}
+  .ctrl{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:10px}
+  .ctrl label{font-size:13.5px;color:var(--dim);display:flex;align-items:center;gap:8px}
+  .ctrl input[type=range]{width:120px}
+  .ctrl .val{color:var(--txt);font-family:Consolas,monospace;font-size:13.5px;min-width:52px}
+  button{background:#22303c;color:var(--txt);border:1px solid var(--line);border-radius:7px;
+         padding:7px 14px;font-size:14px;cursor:pointer;font-family:inherit}
+  button:hover{background:#2c3d4d}
+  .total{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+  .total .t{font-size:34px;font-weight:600;font-family:Consolas,monospace}
+  .total .u{color:var(--dim);font-size:14px}
+  .verdict{font-size:13.5px;padding:7px 10px;border-radius:7px;line-height:1.6}
+  .verdict.ok{background:rgba(39,201,63,.12);color:#7ee2a8;border:1px solid rgba(39,201,63,.35)}
+  .verdict.bad{background:rgba(255,95,86,.12);color:#ffb3ae;border:1px solid rgba(255,95,86,.35)}
+  #steps{font-size:13px;font-family:Consolas,monospace;line-height:1.8;max-height:330px;overflow:auto}
+  #steps .row{display:flex;gap:8px;padding:2px 4px;border-radius:4px}
+  #steps .row.cur{background:#1d4e7a}
+  #steps .n{color:var(--dim);width:26px;flex:none}
+  #steps .lb{flex:1}
+  #steps .tm{color:var(--dim);width:56px;text-align:right;flex:none}
+  #steps .row.act .lb{color:#ffd166}
+  #steps .row.move .lb{color:#8fc4ef}
+  .legend{display:flex;gap:14px;font-size:12.5px;color:var(--dim);margin-top:8px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>场地走位与时间预算</h1>
+  <span class="sub">初赛：2400×2400 · 十字车道 400 · 限时 180 s —— 拖滑条看总时间怎么变</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="ctrl">
+      <label>车速 <input type="range" id="spd" min="0.15" max="0.60" step="0.01" value="0.35">
+        <span class="val" id="spdV">0.35 m/s</span></label>
+      <label>取放耗时 <input type="range" id="act" min="0.7" max="1.6" step="0.05" value="1">
+        <span class="val" id="actV">1.00×</span></label>
+      <button id="replay">↻ 重播</button>
+    </div>
+    <canvas id="cv"></canvas>
+    <div class="legend">
+      <span><i style="background:#9aa3ab"></i>灰色车道</span>
+      <span><i style="background:#f5edc8"></i>淡黄区 450×450</span>
+      <span><i style="background:#2f5fd0"></i>启停区</span>
+      <span><i style="background:#ff9f43"></i>机器人</span>
+      <span><i style="background:#ff5f56"></i>障碍物 φ50×100（示意）</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>总时间</h2>
+      <div class="total"><span class="t" id="totalT">--</span><span class="u">秒 / 限时 180 秒</span></div>
+      <div class="verdict" id="verdict">—</div>
+    </div>
+    <div class="card">
+      <h2>动作分解</h2>
+      <div id="steps"></div>
+    </div>
+    <div class="card">
+      <h2>怎么用</h2>
+      <div style="font-size:13.5px;color:var(--dim);line-height:1.85">
+        拖<b style="color:#dbe6f0">车速</b>和<b style="color:#dbe6f0">取放耗时</b>，总时间与结论会实时更新。<br>
+        默认 0.35 m/s、1.0× 取放已经接近 180 秒红线——<b style="color:#ffd166">这不是危言耸听，是场地尺寸决定的</b>。<br>
+        想压到 150 秒以内，只能从「少跑路」或「少等待」两头要时间。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const stepsEl = document.getElementById('steps');
+const totalEl = document.getElementById('totalT');
+const verdictEl = document.getElementById('verdict');
+
+const LIMIT = 180;
+const PAD = 34;
+let W = 660, H = 660, S = 1, OX = 0, OY = 0, DPR = 1;
+
+/* ── 场地（mm，原点左下，y 向上）── */
+const F = 2400;
+const LANE = 400;
+const YELLOW = 450;
+const START = 300;
+const DISK = 300;
+const AREA_W = 580, AREA_H = 150;
+
+const P = {
+  start1: {x: 2100, y: 2100},
+  start2: {x: 2100, y: 300},
+  qr:     {x: 2320, y: 1200},
+  raw:    {x: 1200, y: 2250},
+  coarse: {x: 1200, y: 150},
+  temp:   {x: 150,  y: 1200}
+};
+
+/* ── 任务序列 ── */
+const SEQ = [
+  {kind:'act',  label:'扫二维码 · 读任务码', dur: 8,  at:'qr'},
+  {kind:'move', label:'→ 原料区', to:'raw',    tag:'第 1 批'},
+  {kind:'act',  label:'转盘取料 ×3',       dur: 24, at:'raw'},
+  {kind:'move', label:'→ 粗加工区', to:'coarse'},
+  {kind:'act',  label:'放入 1/2/3 号环 ×3', dur: 36, at:'coarse'},
+  {kind:'move', label:'→ 暂存区',   to:'temp'},
+  {kind:'act',  label:'暂存放置 ×3',       dur: 36, at:'temp'},
+  {kind:'move', label:'→ 原料区',   to:'raw',    tag:'第 2 批'},
+  {kind:'act',  label:'转盘取料 ×3',       dur: 24, at:'raw'},
+  {kind:'move', label:'→ 粗加工区', to:'coarse'},
+  {kind:'act',  label:'放入 1/2/3 号环 ×3', dur: 36, at:'coarse'},
+  {kind:'move', label:'→ 暂存区',   to:'temp'},
+  {kind:'act',  label:'码垛到第 1 批上方',  dur: 36, at:'temp'},
+  {kind:'move', label:'→ 启停区',   to:'start1'},
+  {kind:'act',  label:'核对统计信息',       dur: 10, at:'start1'}
+];
+
+let speed = 0.35, actScale = 1;
+let plan = [];       // {kind,label,dur,from,to,x,y}
+let totalDur = 0;
+let clock = 0;       // 已播放秒数
+let playing = true;
+
+/* ── 画布 ── */
+function resize(){
+  const rect = cv.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(560, rect.width);
+  H = W;
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.height = H + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  S = (W - PAD*2) / F;
+  OX = PAD; OY = H - PAD;
+  redraw();
+}
+const px = mm => OX + mm*S;
+const py = mm => OY - mm*S;
+
+/* ── 规划 ── */
+function buildPlan(){
+  plan = [];
+  let cur = 'start1';
+  SEQ.forEach(s=>{
+    if (s.kind === 'move'){
+      const a = P[cur], b = P[s.to];
+      const dist = Math.hypot(b.x-a.x, b.y-a.y) / 1000;   // m
+      const dur = dist / speed;
+      plan.push({kind:'move', label:s.label, dur, from:cur, to:s.to, dist, tag:s.tag});
+      cur = s.to;
+    } else {
+      plan.push({kind:'act', label:s.label, dur: s.dur*actScale, at:s.at});
+    }
+  });
+  totalDur = plan.reduce((s,p)=>s+p.dur, 0);
+  renderPanel();
+}
+
+function renderPanel(){
+  totalEl.textContent = totalDur.toFixed(1);
+  if (totalDur <= 150){
+    verdictEl.className = 'verdict ok';
+    verdictEl.textContent = '有富余。' + (150-totalDur).toFixed(0) + ' 秒余量可以留给意外情况。';
+  } else if (totalDur <= LIMIT){
+    verdictEl.className = 'verdict bad';
+    verdictEl.textContent = '压线。只剩 ' + (LIMIT-totalDur).toFixed(0) + ' 秒，现场任何一次失误都会超时。';
+  } else {
+    verdictEl.className = 'verdict bad';
+    verdictEl.textContent = '超时 ' + (totalDur-LIMIT).toFixed(0) + ' 秒——这个配置跑不完，必须改。';
+  }
+  let html = '', cum = 0;
+  plan.forEach((p,i)=>{
+    cum += p.dur;
+    html += '<div class="row '+p.kind+'" data-i="'+i+'">' +
+            '<span class="n">'+(i+1)+'</span>' +
+            '<span class="lb">'+(p.tag?'【'+p.tag+'】':'')+p.label+'</span>' +
+            '<span class="tm">'+p.dur.toFixed(1)+'s</span></div>';
+  });
+  stepsEl.innerHTML = html;
+}
+
+function markCurrent(){
+  let acc = 0, idx = -1;
+  for (let i=0;i<plan.length;i++){
+    if (clock < acc + plan[i].dur){ idx = i; break; }
+    acc += plan[i].dur;
+  }
+  document.querySelectorAll('#steps .row').forEach(r=>{
+    r.classList.toggle('cur', +r.dataset.i === idx);
+  });
+  return idx;
+}
+
+/* ── 绘制 ── */
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+function drawField(){
+  // 底色
+  ctx.fillStyle = '#f2f5f7';
+  ctx.fillRect(px(0), py(F), F*S, F*S);
+
+  // 灰色：外圈 + 十字
+  ctx.fillStyle = '#9aa3ab';
+  // 上下左右四条边带
+  ctx.fillRect(px(0), py(F), F*S, LANE*S);
+  ctx.fillRect(px(0), py(LANE), F*S, LANE*S);
+  ctx.fillRect(px(0), py(F), LANE*S, F*S);
+  ctx.fillRect(px(F-LANE), py(F), LANE*S, F*S);
+  // 中间十字
+  ctx.fillRect(px(0), py(F/2 + LANE/2), F*S, LANE*S);
+  ctx.fillRect(px(F/2 - LANE/2), py(F), LANE*S, F*S);
+
+  // 淡黄区 450×450（贴着十字四角）
+  ctx.fillStyle = '#f5edc8';
+  const off = LANE/2 + 6;
+  const y1 = F/2 + off, y0 = F/2 - off - YELLOW;
+  const x1 = F/2 + off, x0 = F/2 - off - YELLOW;
+  ctx.fillRect(px(x0), py(y1+YELLOW), YELLOW*S, YELLOW*S);
+  ctx.fillRect(px(x1), py(y1+YELLOW), YELLOW*S, YELLOW*S);
+  ctx.fillRect(px(x0), py(y0+YELLOW), YELLOW*S, YELLOW*S);
+  ctx.fillRect(px(x1), py(y0+YELLOW), YELLOW*S, YELLOW*S);
+
+  // 启停区
+  ctx.fillStyle = '#2f5fd0';
+  ctx.fillRect(px(P.start1.x-START/2), py(P.start1.y+START/2), START*S, START*S);
+  ctx.fillRect(px(P.start2.x-START/2), py(P.start2.y+START/2), START*S, START*S);
+
+  // 原料区圆盘
+  ctx.beginPath();
+  ctx.arc(px(P.raw.x), py(P.raw.y), DISK/2*S, 0, Math.PI*2);
+  ctx.fillStyle = '#e8eef3'; ctx.fill();
+  ctx.strokeStyle = '#6b7a88'; ctx.lineWidth = 1.6; ctx.stroke();
+  // 转盘上的三个物料位（120°）
+  ctx.fillStyle = '#c9d4dd';
+  for (let i=0;i<3;i++){
+    const a = -Math.PI/2 + i*2*Math.PI/3;
+    ctx.beginPath();
+    ctx.arc(px(P.raw.x)+Math.cos(a)*DISK/4*S, py(P.raw.y)+Math.sin(a)*DISK/4*S, 5, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // 暂存区（竖向 580×150）
+  ctx.fillStyle = '#dfe6ec';
+  ctx.fillRect(px(P.temp.x-AREA_H/2), py(P.temp.y+AREA_W/2), AREA_H*S, AREA_W*S);
+  ctx.strokeStyle = '#8a97a3'; ctx.lineWidth = 1.2;
+  ctx.strokeRect(px(P.temp.x-AREA_H/2), py(P.temp.y+AREA_W/2), AREA_H*S, AREA_W*S);
+  drawRings(P.temp.x, P.temp.y, 'v');
+
+  // 粗加工区（横向 580×150）
+  ctx.fillStyle = '#dfe6ec';
+  ctx.fillRect(px(P.coarse.x-AREA_W/2), py(P.coarse.y+AREA_H/2), AREA_W*S, AREA_H*S);
+  ctx.strokeRect(px(P.coarse.x-AREA_W/2), py(P.coarse.y+AREA_H/2), AREA_W*S, AREA_H*S);
+  drawRings(P.coarse.x, P.coarse.y, 'h');
+
+  // 二维码板
+  ctx.fillStyle = '#39424d';
+  ctx.fillRect(px(F-14), py(P.qr.y+110), 10*S+3, 220*S);
+  ctx.fillStyle = '#8fc4ef'; ctx.font = '12px "Microsoft YaHei"'; ctx.textAlign='center';
+  ctx.fillText('二维码板', px(F-14)-4, py(P.qr.y)-8);
+
+  // 障碍物示意
+  drawObstacle(P.raw.x-780, F/2 + LANE/2);
+  drawObstacle(P.temp.x + LANE/2, 1750);
+
+  // 标注
+  ctx.fillStyle = '#4a5663'; ctx.font = '13px "Microsoft YaHei"'; ctx.textAlign='center';
+  ctx.fillText('原料区', px(P.raw.x), py(P.raw.y) - DISK/2*S - 8);
+  ctx.save();
+  ctx.translate(px(P.temp.x) - AREA_H/2*S - 10, py(P.temp.y));
+  ctx.rotate(-Math.PI/2); ctx.fillText('暂存区', 0, 0); ctx.restore();
+  ctx.fillText('粗加工区', px(P.coarse.x) + 150, py(P.coarse.y) + 22);
+  ctx.fillStyle = '#fff'; ctx.font = '12px "Microsoft YaHei"';
+  ctx.fillText('启停1', px(P.start1.x), py(P.start1.y));
+  ctx.fillText('启停2', px(P.start2.x), py(P.start2.y));
+
+  // 尺寸标注
+  ctx.strokeStyle = '#7f93a6'; ctx.lineWidth = 1;
+  ctx.setLineDash([4,4]);
+  ctx.strokeRect(px(0), py(F), F*S, F*S);
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#7f93a6'; ctx.font='12px Consolas';
+  ctx.fillText('2400', px(F/2), py(0) + 22);
+  ctx.save();
+  ctx.translate(px(0) - 18, py(F/2)); ctx.rotate(-Math.PI/2);
+  ctx.fillText('2400', 0, 0); ctx.restore();
+}
+
+function drawRings(cx, cy, dir){
+  const gap = 150;
+  for (let i=0;i<3;i++){
+    const ox = dir==='h' ? (i-1)*gap : 0;
+    const oy = dir==='h' ? 0 : (i-1)*gap;
+    const R = 26*S*2.2;
+    ctx.beginPath();
+    ctx.arc(px(cx+ox), py(cy+oy), R, 0, Math.PI*2);
+    ctx.strokeStyle = '#b9c4ce'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px(cx+ox), py(cy+oy), R*0.62, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.fillStyle = '#7f8b96'; ctx.font = '11px Consolas'; ctx.textAlign='center';
+    ctx.fillText(String(i+1), px(cx+ox), py(cy+oy)+4);
+  }
+}
+
+function drawObstacle(x, y){
+  ctx.beginPath();
+  ctx.arc(px(x), py(y), 25*S, 0, Math.PI*2);
+  ctx.fillStyle = '#ff5f56'; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#ff5f56'; ctx.lineWidth = 1.2; ctx.stroke();
+}
+
+function pointAt(step, t01){
+  const a = P[step.from], b = P[step.to];
+  return {x: a.x + (b.x-a.x)*t01, y: a.y + (b.y-a.y)*t01};
+}
+
+function drawRobot(x, y, label){
+  ctx.save();
+  ctx.shadowColor = '#ff9f43'; ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.arc(px(x), py(y), Math.max(9, 130*S), 0, Math.PI*2);
+  ctx.fillStyle = '#ff9f43'; ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+  if (label){
+    ctx.fillStyle = '#ffcb8a'; ctx.font = '12px "Microsoft YaHei"'; ctx.textAlign='center';
+    ctx.fillText(label, px(x), py(y) - Math.max(9,130*S) - 8);
+  }
+}
+
+function drawTrace(uptoSec){
+  let acc = 0;
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(255,159,67,.5)'; ctx.lineWidth = 2.5;
+  let started = false;
+  for (const p of plan){
+    if (acc > uptoSec) break;
+    if (p.kind === 'move'){
+      const a = P[p.from], b = P[p.to];
+      const frac = Math.min(1, (uptoSec - acc)/p.dur);
+      if (!started){ ctx.moveTo(px(a.x), py(a.y)); started = true; }
+      ctx.lineTo(px(a.x + (b.x-a.x)*frac), py(a.y + (b.y-a.y)*frac));
+    }
+    acc += p.dur;
+  }
+  ctx.stroke();
+}
+
+function redraw(){
+  ctx.clearRect(0,0,W,H);
+  drawField();
+  drawTrace(clock);
+
+  // 当前位置
+  let acc = 0, pos = P.start1, label = '';
+  for (const p of plan){
+    if (clock < acc + p.dur){
+      if (p.kind === 'move'){
+        pos = pointAt(p, (clock-acc)/p.dur);
+        label = p.to === 'start1' ? '回启停' : '';
+      } else {
+        pos = P[p.at]; label = '';
+      }
+      break;
+    }
+    acc += p.dur;
+  }
+  drawRobot(pos.x, pos.y, label);
+
+  // 进度条
+  const bw = W - 40, bh = 6, bx = 20, by = 14;
+  ctx.fillStyle = '#22303c'; roundRect(bx, by, bw, bh, 3); ctx.fill();
+  const frac = Math.min(1, clock/totalDur);
+  ctx.fillStyle = frac > 0.83 ? '#ff5f56' : '#3aa2ff';
+  roundRect(bx, by, bw*frac, bh, 3); ctx.fill();
+  ctx.fillStyle = '#7f93a6'; ctx.font='12px Consolas'; ctx.textAlign='right';
+  ctx.fillText(clock.toFixed(1) + ' / ' + totalDur.toFixed(1) + ' s', W-20, by+bh+16);
+}
+
+/* ── 播放 ── */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min((now-last)/1000, 0.05);
+  last = now;
+  if (playing){
+    clock += dt;
+    if (clock >= totalDur){ clock = totalDur; playing = false; }
+    markCurrent();
+    redraw();
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ── 事件 ── */
+document.getElementById('spd').addEventListener('input', e=>{
+  speed = parseFloat(e.target.value);
+  document.getElementById('spdV').textContent = speed.toFixed(2) + ' m/s';
+  buildPlan(); clock = 0; playing = true;
+});
+document.getElementById('act').addEventListener('input', e=>{
+  actScale = parseFloat(e.target.value);
+  document.getElementById('actV').textContent = actScale.toFixed(2) + '×';
+  buildPlan(); clock = 0; playing = true;
+});
+document.getElementById('replay').addEventListener('click', ()=>{
+  clock = 0; playing = true; redraw();
+});
+window.addEventListener('resize', resize);
+
+resize();
+buildPlan();
+redraw();
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
