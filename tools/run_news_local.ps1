@@ -1,4 +1,4 @@
-# 本机计划任务版：抓取 + 提交 + 推送
+﻿# 本机计划任务版：抓取 + 提交 + 推送
 # 用法：在「任务计划程序」里新建任务，操作 = 运行此脚本
 #      程序：powershell.exe
 #      参数：-NoProfile -ExecutionPolicy Bypass -File "F:\Engineering Innovation Competition\tools\run_news_local.ps1"
