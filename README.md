@@ -40,7 +40,7 @@
 | 知道车能多大、限时多少 | [docs/07-设计约束清单](docs/07-智能搬运-设计约束清单.md) |
 | 看官方某一页的原文 | `assets/rules/` 下的 PDF；每条要点带页码的摘要在 [research/2027-赛项规则摘要](research/2027-赛项规则摘要.md) |
 | 找开源整车 / 参考代码 | [research/开源方案调研](research/开源方案调研.md)、`reference of devices/` |
-| 打印检具、物料、场地 | [`cad/`](cad/检具与场地说明.md) |
+| 打印检具、物料、场地、转盘 | [cad/检具与场地说明](cad/检具与场地说明.md) · [cad/转盘](cad/turntable/README.md) |
 | 江西省赛什么时候 | [docs/08-江西省赛](docs/08-江西省赛.md) |
 | 每周有什么新消息 | [news/](news/README.md)（脚本自动更新） |
 | 想边看动画边学 CAN | [教学/can-frame.html](教学/can-frame.html)（双击打开，离线可用） |

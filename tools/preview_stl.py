@@ -39,10 +39,10 @@ sx = (W - 80) / (max(px) - min(px))
 sy = (H - 80) / (max(py) - min(py))
 s = min(sx, sy)
 ox = W / 2 - (max(px) + min(px)) / 2 * s
-oy = H / 2 + (max(py) + min(py)) / 2 * s
+oy = H / 2 - (max(py) + min(py)) / 2 * s
 
 def to_screen(p):
-    return (p[0] * s + ox, -p[1] * s + oy)
+    return (p[0] * s + ox, p[1] * s + oy)
 
 light = (-0.4, 0.55, 0.75)
 ln = math.sqrt(sum(c * c for c in light))
