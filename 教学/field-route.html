@@ -70,6 +70,7 @@
         <span class="val" id="actV">1.00×</span></span>
       <span>倍速 <input type="range" id="rate" min="0.5" max="8" step="0.5" value="2">
         <span class="val" id="rateV">2.0×</span></span>
+      <button id="randLayout">🎲 随机布置</button>
       <button id="clearObs">清空障碍</button>
       <button id="replay">↻ 重播</button>
     </div>
@@ -86,6 +87,11 @@
         <span>路程 <span id="distM">--</span>m</span>
         <span>障碍 <span id="obsN">0</span></span>
       </div>
+      <div class="split" style="margin-top:4px">
+        <span>原料 x=<span id="lx">—</span></span>
+        <span>二维码 y=<span id="qy">—</span></span>
+        <span>启停 <span id="sz">—</span></span>
+      </div>
       <div class="verdict" id="verdict">—</div>
     </div>
     <div class="card">
@@ -95,9 +101,11 @@
     <div class="card">
       <h2>怎么用</h2>
       <div class="tip">
-        <b>点任意一段灰色车道</b> = 放/撤一个障碍（φ50×100 立在车道上，车宽 250 时单侧只剩 75 mm，绕不过去）。<br><br>
-        放了障碍后，路径会用 <b style="color:#dbe6f0">A*</b> 重新规划——能看到它绕另一条臂走，路程和总时间跟着变。<br><br>
-        <b>车速 / 取放</b> 影响计算结果；<b>倍速</b>只影响播放快慢，不改数字。
+        <b>布置是随机的。</b>原料区横向在 1100–1300 之间、二维码板纵向在 1100–1300 之间随机，
+        启停区抽签定 1 号或 2 号（<code>21 p.3</code>、<code>22 p.3</code>）。
+        点 <b>🎲 随机布置</b> 多抽几次，看总时间波动有多大——<b style="color:#ffd166">波动大的路线就是脆弱路线</b>。<br><br>
+        <b>点任意一段灰色车道</b> = 放/撤一个障碍，A* 会立刻重算绕行。<br><br>
+        <b>车速 / 取放</b> 影响计算；<b>倍速</b>只影响播放快慢，不改数字。
       </div>
     </div>
   </div>
@@ -141,14 +149,39 @@ const ekey = (a,b) => a < b ? a+'-'+b : b+'-'+a;
 
 let blocked = new Set();     // 被障碍占用的边
 
-const P = {
-  start1: {x:2200, y:2200},
-  start2: {x:2200, y:200},
-  qr:     {x:2200, y:1200},
-  raw:    {x:1200, y:2200},
-  coarse: {x:1200, y:200},
-  temp:   {x:200,  y:1200}
-};
+/* ── 布置（原料区/二维码板/启停区都随机，见 21 p.3、22 p.3）── */
+const LAYOUT = { rawX: 1200, qrY: 1200, start: 'start1' };
+
+let P = {};
+function applyLayout(){
+  P = {
+    start1: {x:2200, y:2200},
+    start2: {x:2200, y:200},
+    qr:     {x:2200, y:LAYOUT.qrY},
+    raw:    {x:LAYOUT.rawX, y:2200},
+    coarse: {x:1200, y:200},
+    temp:   {x:200,  y:1200}
+  };
+}
+function randomLayout(){
+  // 原料区：上边车道，横向 1100–1300
+  LAYOUT.rawX = 1100 + Math.round(Math.random()*4)*50;
+  // 二维码板：右侧车道，纵向 1100–1300
+  LAYOUT.qrY = 1100 + Math.round(Math.random()*4)*50;
+  // 启停区：抽签定 1 号或 2 号
+  LAYOUT.start = Math.random() < 0.5 ? 'start1' : 'start2';
+  applyLayout();
+  updateLayoutChips();
+}
+function updateLayoutChips(){
+  const lx = document.getElementById('lx');
+  const qy = document.getElementById('qy');
+  const sz = document.getElementById('sz');
+  if (lx) lx.textContent = String(LAYOUT.rawX);
+  if (qy) qy.textContent = String(LAYOUT.qrY);
+  if (sz) sz.textContent = LAYOUT.start === 'start1' ? '1 号（右上）' : '2 号（右下）';
+}
+applyLayout();
 
 const SEQ = [
   {kind:'act',  label:'读二维码任务码', dur: 8,  at:'qr'},
@@ -231,12 +264,13 @@ function polyLen(pts){
 /* ── 规划 ── */
 function buildPlan(){
   plan = [];
-  let cur = 'start1';
+  let cur = LAYOUT.start;
   totalMove = 0; totalAct = 0; totalDist = 0; blockedLegs = 0;
 
   SEQ.forEach(s=>{
     if (s.kind === 'move'){
-      const pts = route(P[cur], P[s.to]);
+      const target = (s.to === 'start1') ? LAYOUT.start : s.to;
+      const pts = route(P[cur], P[target]);
       if (!pts){
         plan.push({kind:'move', label:s.label + '（不可达）', dur:0, pts:null, dist:0, tag:s.tag, blocked:true});
         blockedLegs++;
@@ -245,7 +279,7 @@ function buildPlan(){
         const dur = dist/speed;
         plan.push({kind:'move', label:s.label, dur, pts, dist, tag:s.tag});
         totalMove += dur; totalDist += dist;
-        cur = s.to;
+        cur = target;
       }
     } else {
       const dur = s.dur*actScale;
@@ -514,6 +548,10 @@ cv.addEventListener('click', ev=>{
 document.getElementById('clearObs').addEventListener('click', ()=>{
   blocked.clear(); buildPlan(); clock = 0; playing = true; redraw();
 });
+document.getElementById('randLayout').addEventListener('click', ()=>{
+  randomLayout();
+  buildPlan(); clock = 0; playing = true; redraw();
+});
 document.getElementById('spd').addEventListener('input', e=>{
   speed = parseFloat(e.target.value);
   document.getElementById('spdV').textContent = speed.toFixed(2)+' m/s';
@@ -549,6 +587,7 @@ function loop(now){
 }
 
 resize();
+updateLayoutChips();
 buildPlan();
 redraw();
 requestAnimationFrame(loop);
