@@ -62,3 +62,8 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+# ── 旧版总结件（已被手册精简版取代；F 盘网盘同步会反复恢复，故忽略）──
+reference of devices/42步进-STM32H7云台/总结件/00-五分钟上手.md
+reference of devices/42步进-STM32H7云台/总结件/01-硬件与接线.md
+reference of devices/42步进-STM32H7云台/总结件/02-代码导读.md
+reference of devices/42步进-STM32H7云台/总结件/03-对我们车的取舍.md
