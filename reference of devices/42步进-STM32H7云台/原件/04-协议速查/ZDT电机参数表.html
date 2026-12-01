@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZDT X42S 参数表（X 固件）</title>
+<style>
+:root{--ink:#1a1f2b;--mut:#5b6472;--line:#e3e7ee;--bg:#f6f8fb;--blue:#1a56db;--amber:#b45309}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 22px 60px}
+h1{font-size:26px;margin:0 0 6px}
+h1 small{font-size:13px;color:var(--mut);font-weight:400;margin-left:8px}
+.sub{color:var(--mut);font-size:13.5px;margin:0 0 22px}
+h2{font-size:19px;margin:34px 0 12px;padding-left:10px;border-left:4px solid var(--blue)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
+th,td{border:1px solid var(--line);padding:7px 9px;vertical-align:top;text-align:left}
+th{background:#eef2f9;font-weight:600;white-space:nowrap}
+td.n{white-space:nowrap;color:var(--blue);font-family:Consolas,monospace}
+tr.hl td{background:#fff8e6}
+code{background:#eef2f9;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:12.5px}
+pre{background:#0f1729;color:#e6edf7;padding:12px 14px;border-radius:10px;overflow-x:auto;font:13px/1.6 Consolas,monospace}
+pre b{color:#7dc4ff;font-weight:600}
+.note{border-left:3px solid var(--amber);background:#fff8e6;padding:8px 12px;border-radius:6px;font-size:13.5px;margin:10px 0}
+ul{margin:6px 0 6px 20px;padding:0}
+</style></head><body><div class="wrap">
+<h1>ZDT X42S 电机参数表<small>X 固件 · 手册 V1.0.5 第 5.8 章</small></h1>
+<p class="sub">两组参数：<b>驱动配置参数</b>（可读可写，24 个，掉电可保存）＋ <b>系统状态参数</b>（只读，12 项，实时量）。★ = 接 CAN 必须改的项。</p>
+
+<h2>1. 怎么读出来（两个命令）</h2>
+<div class="card">
+<p><b>读驱动配置</b>（串口 <code>01 42 6C 6B</code>；CAN 数据域 <code>42 6C 6B</code>，DLC=3）→ 电机回 37 字节</p>
+<p><b>写驱动配置</b>（串口 37 字节：<code>01 48 D1 &lt;是否存储&gt; …参数… 6B</code>）→ 回 <code>01 48 02 6B</code>（改动即时生效，存储位 01 才写进 Flash）</p>
+<p><b>读系统状态</b>（串口 <code>01 43 7A 6B</code>；CAN <code>43 7A 6B</code>）→ 电机回 37 字节实时量</p>
+</div>
+
+<h2>2. 驱动配置参数（24 个，按字节顺序）</h2>
+<div class="card"><table>
+<tr><th>字节</th><th>参数</th><th>取值 / 单位</th><th>出厂默认</th><th>说明</th></tr>
+<tr><td class="n">1</td><td>地址 Addr</td><td>01–FF（00 广播）</td><td>01</td><td>电机地址，CAN 里这个字节进 ID，不进数据域</td></tr>
+<tr><td class="n">2</td><td>功能码 42</td><td>—</td><td>42</td><td>读驱动配置；写配置为 48 + 辅助码 D1</td></tr>
+<tr><td class="n">3</td><td>字节数 25</td><td>—</td><td>37</td><td>整条回复 37 字节</td></tr>
+<tr><td class="n">4</td><td>参数个数 18</td><td>—</td><td>24</td><td>共 24 个参数</td></tr>
+<tr><td class="n">5</td><td>锁定按键</td><td>00/01</td><td>00</td><td>01=锁按键（恢复出厂设置除外）</td></tr>
+<tr><td class="n">6</td><td>控制模式</td><td>00/01</td><td>01</td><td>00=开环，01=FOC 闭环（云台必须 01）</td></tr>
+<tr><td class="n">7</td><td>脉冲端口复用</td><td>00–03</td><td>01</td><td>00 PUL_OFF / 01 PUL_ENA / 02 ESI_RCO / 03 pLR_ESI</td></tr>
+<tr class="hl"><td class="n">8</td><td>通讯端口复用 ★</td><td>00–04</td><td>02</td><td>00 OFF / 01 ESI_ALO / 02 UART / 03 CAN / 04 uLR_ESI；<b>用 CAN 必须改成 03</b></td></tr>
+<tr><td class="n">9</td><td>En 引脚有效电平</td><td>00–02</td><td>02</td><td>00 低有效 / 01 高有效 / 02 Hold（一直使能）</td></tr>
+<tr><td class="n">10</td><td>Dir 引脚有效电平</td><td>00/01</td><td>00</td><td>00=CW / 01=CCW</td></tr>
+<tr><td class="n">11</td><td>细分</td><td>00–FF</td><td>10H(16)</td><td>01–FF=1–255 细分，00=256 细分</td></tr>
+<tr><td class="n">12</td><td>细分插补</td><td>00/01</td><td>01</td><td>01=开细分插补</td></tr>
+<tr><td class="n">13</td><td>保留</td><td>00</td><td>00</td><td>不动</td></tr>
+<tr><td class="n">14</td><td>保留</td><td>00</td><td>00</td><td>不动</td></tr>
+<tr><td class="n">15–16</td><td>开环模式工作电流</td><td>0000–1388 (mA)</td><td>04B0=1200</td><td>0–5000mA，自动半流</td></tr>
+<tr><td class="n">17–18</td><td>闭环模式最大电流</td><td>0000–1388 (mA)</td><td>0B80</td><td>手册标注 3000mA（0x0B80 实为 2944，按手册理解即可）</td></tr>
+<tr><td class="n">19–20</td><td>闭环模式最大速度</td><td>0000–0BB8 (RPM)</td><td>0BB8=3000</td><td>0–3000RPM，X 固件上限</td></tr>
+<tr><td class="n">21–22</td><td>电流环带宽</td><td>0000–FFFF (Hz)</td><td>03E8=1000</td><td>建议保持默认</td></tr>
+<tr><td class="n">23</td><td>串口通讯波特率</td><td>00–08</td><td>05=115200</td><td>仅串口模式相关</td></tr>
+<tr class="hl"><td class="n">24</td><td>CAN 通讯速率 ★</td><td>00–09</td><td>07=500K</td><td>00 10K/01 20K/02 50K/03 83.333K/04 100K/05 125K/06 250K/07 500K/08 800K/09 1M</td></tr>
+<tr><td class="n">25</td><td>通讯校验方式</td><td>00–04</td><td>00</td><td>00 固定 6B / 01 XOR / 02 CRC8 / 03 Modbus-RTU / 04 双协议(6B+DMX512)</td></tr>
+<tr><td class="n">26</td><td>控制命令应答方式</td><td>00–04</td><td>01</td><td>00 None / 01 Receive（只回“收到”）/ 02 Reached（只回到位）/ 03 Both / 04 Other</td></tr>
+<tr><td class="n">27</td><td>角度缩小 10 倍输入</td><td>00/01</td><td>00</td><td>01=位置/速度输入精确到 0.01°/0.01RPM</td></tr>
+<tr><td class="n">28</td><td>堵转保护</td><td>00–02</td><td>01</td><td>00 关 / 01 堵转后关闭电机 / 02 堵转后复位零点但不松轴</td></tr>
+<tr><td class="n">29–30</td><td>堵转检测转速</td><td>0000–0BB8 (RPM)</td><td>0008=8</td><td>低于此转速算“可能堵转”</td></tr>
+<tr><td class="n">31–32</td><td>堵转检测电流</td><td>0000–1388 (mA)</td><td>0898=2200</td><td>高于此电流算“可能堵转”</td></tr>
+<tr><td class="n">33–34</td><td>堵转检测时间</td><td>0000–FFFF (ms)</td><td>07D0=2000</td><td>持续超过此时间才真正触发</td></tr>
+<tr><td class="n">35–36</td><td>位置到达窗口</td><td>0000–FFFF (0.1°)</td><td>0008=0.8°</td><td>误差小于此值置位“到位”，可回 9F</td></tr>
+<tr><td class="n">37</td><td>校验码</td><td>—</td><td>6B</td><td>校验方式 00 时固定 0x6B</td></tr>
+</table></div>
+
+<h2>3. 一个完整的读取实例（手册 P102 原文）</h2>
+<div class="card">
+<pre>串口：01 42 6C 6B
+返回：01 42 <b>25 18</b> | 00 01 | 01 02 | 02 00 | 10 01 00 00 | 04 B0 | 0B 80 | 0B B8 | 03 E8 | 05 07 00 01 | 00 01 | 00 08 | 08 98 | 07 D0 | 00 08 | 6B</pre>
+<ul>
+<li><code>25 18</code> = 37 字节 / 24 个参数</li>
+<li><code>00</code> 不锁按键；<code>01</code> FOC 闭环；脉冲口 PUL_ENA；通讯口 UART</li>
+<li><code>02 00</code> = En 引脚 Hold、Dir 引脚 CW</li>
+<li><code>10 01 00 00</code> = 16 细分、插补开、两个保留位</li>
+<li><code>04 B0</code> 1200mA 开环电流；<code>0B 80</code> 3000mA 闭环最大电流</li>
+<li><code>0B B8</code> 3000RPM 最大速度；<code>03 E8</code> 1000Hz 电流环带宽</li>
+<li><code>05 07 00 01</code> = 串口 115200、CAN 500K、校验固定 6B、应答 Receive</li>
+<li><code>00 01</code> = 不缩小角度、堵转保护开</li>
+<li><code>00 08 08 98 07 D0 00 08</code> = 8RPM / 2200mA / 2000ms 触发堵转；到位窗口 0.8°</li>
+</ul>
+<div class="note">注意：出厂默认里 <b>通讯端口复用 = 02（UART）</b>。走 CAN 必须改成 <b>03</b>，否则 CAN 引脚根本不当通讯口用。</div>
+</div>
+
+<h2>4. 系统状态参数（只读，12 项）</h2>
+<div class="card"><table>
+<tr><th>字节</th><th>名称</th><th>单位</th><th>说明</th></tr>
+<tr><td class="n">1–2</td><td>地址 + 功能码 43</td><td>—</td><td>读系统状态</td></tr>
+<tr><td class="n">3</td><td>字节数 25</td><td>37</td><td>整条回复 37 字节</td></tr>
+<tr><td class="n">4</td><td>参数个数 0C</td><td>12</td><td>共 12 项</td></tr>
+<tr><td class="n">5–6</td><td>总线电压</td><td>mV</td><td>V+ 引脚（二极管后）供电电压</td></tr>
+<tr><td class="n">7–8</td><td>总线电流</td><td>mA</td><td>V+ 引脚供电电流</td></tr>
+<tr><td class="n">9–10</td><td>电机相电流</td><td>mA</td><td>实时相电流</td></tr>
+<tr><td class="n">11–12</td><td>编码器原始值</td><td>0–65535 = 0–360°</td><td>磁编码器原始输出</td></tr>
+<tr><td class="n">13–14</td><td>线性化编码器值</td><td>0–65535 = 0–360°</td><td>校准后</td></tr>
+<tr><td class="n">15 + 16–19</td><td>符号1 + 电机目标位置</td><td>0.1°</td><td>00 正 / 01 负</td></tr>
+<tr><td class="n">20 + 21–22</td><td>符号2 + 实时转速</td><td>0.1RPM</td><td>00 正 / 01 负</td></tr>
+<tr><td class="n">23 + 24–27</td><td>符号3 + 实时位置</td><td>0.1°</td><td>00 正 / 01 负</td></tr>
+<tr><td class="n">28 + 29–32</td><td>符号4 + 位置误差</td><td>0.01°</td><td>00 正 / 01 负</td></tr>
+<tr><td class="n">33 + 34</td><td>符号5 + 实时温度</td><td>℃</td><td></td></tr>
+<tr><td class="n">35</td><td>回零状态标志</td><td>—</td><td>见手册 5.4.4</td></tr>
+<tr><td class="n">36</td><td>电机状态标志</td><td>—</td><td>见手册 5.5.15</td></tr>
+<tr><td class="n">37</td><td>校验码</td><td>6B</td><td></td></tr>
+</table></div>
+
+<h2>5. 这块云台板建议怎么配</h2>
+<div class="card"><table>
+<tr><th>参数</th><th>建议值</th><th>为什么</th></tr>
+<tr><td>通讯端口复用</td><td>03（CAN）</td><td>否则 CAN 收发器引脚不接通讯外设</td></tr>
+<tr><td>CAN 通讯速率</td><td>07（500K）</td><td>与 STM32 的 FDCAN 位时序对齐（250k 也要两边一起改）</td></tr>
+<tr><td>通讯校验方式</td><td>00（固定 6B）</td><td>驱动按 6B 写死，最省事；换 XOR/CRC 要同步改代码</td></tr>
+<tr><td>控制命令应答方式</td><td>01 或 03</td><td>01 只回“收到”，调试够用；03 额外回到位 9F，闭环定位更直观</td></tr>
+<tr><td>控制模式</td><td>01（FOC 闭环）</td><td>只有闭环才有力矩保持和位置闭环</td></tr>
+<tr><td>堵转保护</td><td>01</td><td>撞到机械限位不会烧线圈；调试时也可临时 00 排除干扰</td></tr>
+<tr><td>位置到达窗口</td><td>0008（0.8°）</td><td>云台指向精度够用；要高精度可改 0001（0.1°）</td></tr>
+<tr><td>闭环模式最大电流</td><td>按负载 2000–3000mA</td><td>两轴云台一般 1500–2000mA 够，越大越刚但越热</td></tr>
+</table></div>
+<p class="sub">依据：ZDT_X42S 第二代闭环步进电机用户手册 V1.0.5（2026-05-27）5.8.1 读取系统状态参数（X）P95–96、5.8.3 读取驱动配置参数（X）P98–99、5.8.4 修改驱动配置参数（X）P99–103。</p>
+</div></body></html>

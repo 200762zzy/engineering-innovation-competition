@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>ZDT X42S 配置表单（1400mA）</title>
+<style>
+:root{--ink:#1a1f2b;--mut:#5b6472;--line:#e3e7ee;--blue:#1a56db;--amber:#b45309;--green:#0f766e}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fb;color:var(--ink);font:14.5px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:26px 20px 60px}
+h1{font-size:25px;margin:0 0 4px}
+h1 small{font-size:13px;color:var(--mut);font-weight:400;margin-left:8px}
+.sub{color:var(--mut);font-size:13px;margin:0 0 18px}
+.kv{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px}
+.kv div{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 13px;font-size:13px}
+.kv b{color:var(--blue)}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+th{background:#eef2f9;font-weight:600;font-size:12.5px}
+tr.grp td{background:#e8eefb;padding:8px 10px}
+.gsub{color:var(--mut);font-size:12px;margin-left:10px}
+td.n{width:34px;text-align:right;color:var(--mut)}
+td.c{width:26px;text-align:center;font-size:15px}
+td.k{width:104px;white-space:nowrap}
+td.o{width:230px;color:var(--mut);font-size:12px}
+td.v{width:118px;font-weight:600;color:var(--green)}
+tr.todo td.v{color:var(--mut);font-weight:500}
+code{background:#eef2f9;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:12.5px}
+h2{font-size:18px;margin:30px 0 10px;padding-left:9px;border-left:4px solid var(--blue)}
+.card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+ol,ul{margin:6px 0 6px 20px;padding:0}
+.note{border-left:3px solid var(--amber);background:#fff8e6;padding:8px 12px;border-radius:6px;font-size:13px;margin:10px 0}
+pre{background:#0f172a;color:#e6edf7;padding:12px 14px;border-radius:9px;overflow:auto;font-size:12.5px;line-height:1.6}
+.ck{width:15px;height:15px;cursor:pointer;accent-color:#1a56db;margin:0}
+.bar{display:flex;align-items:center;gap:10px;margin:10px 0 8px;font-size:13px}
+.bar .sp{flex:1}
+.bar button{font:inherit;font-size:12.5px;padding:4px 11px;border:1px solid var(--line);background:#fff;border-radius:7px;cursor:pointer}
+.bar button:hover{background:#eef2f9}
+#prog{font-weight:600;color:var(--blue)}
+tr.done td{background:#f0fdf4}
+tr.done td.v{color:#15803d}
+@media print{
+ .bar{display:none}
+ tr.done td{background:#f0fdf4 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{background:#fff} .wrap{max-width:none;padding:0}
+ .kv,table,pre{break-inside:auto} tr{break-inside:avoid} h2{break-after:avoid}
+}
+</style></head><body><div class="wrap">
+<h1>ZDT X42S 配置表单<small>两轴云台 · X 固件 · CAN 500kbps · 滑环单路 2A → 限流 1400mA</small></h1>
+<p class="sub">按序号从上往下逐项核对，左边方框打勾。带灰色值的行是「保持默认 / 本配置下无效」的项，确认不用改即可。</p>
+<div class="kv">
+ <div>固件 <b>FW_X</b></div><div>总线 <b>CAN 500kbps · 校验 6B</b></div>
+ <div>电流上限 <b>1400mA</b>（滑环 2A×70%）</div><div>地址 <b>1 / 2</b>（两轴）</div>
+ <div>控制模式 <b>CR_VFOC 闭环</b></div><div>共 <b>42</b> 项</div>
+</div>
+
+<h2>配置表（42 项）</h2>
+<div class="bar"><span id="prog">已勾 0 / 42</span><span class="sp"></span><button id="btnReset" type="button">清空勾选</button><button id="btnPrint" type="button">打印 / 存 PDF</button></div>
+<table>
+<tr><th>#</th><th>✓</th><th>菜单</th><th>可选值</th><th>设成</th><th>为什么</th></tr>
+<tr class="grp"><td colspan="6"><b>A. 决定「通不通」的 6 项</b><span class="gsub">先设这 6 项，不设好后面全无效</span></td></tr>
+<tr data-row="1"><td class="n">1</td><td class="c"><input type="checkbox" class="ck" data-id="1" aria-label="FWType"></td><td class="k"><code>FWType</code></td><td class="o">FW_X、FW_Emm</td><td class="v">FW_X</td><td class="w">你要用 FD/F1/FC/FF 命令集；出厂默认 FW_Emm，字节含义完全不同</td></tr>
+<tr data-row="2"><td class="n">2</td><td class="c"><input type="checkbox" class="ck" data-id="2" aria-label="P_Serial"></td><td class="k"><code>P_Serial</code></td><td class="o">RxTx_OFF、ESI_ALO、UART_FUN、CAN1_MAP</td><td class="v">CAN1_MAP</td><td class="w">把 UART 引脚复用成 CAN；默认 UART_FUN 时 CAN 引脚没接出去</td></tr>
+<tr data-row="3"><td class="n">3</td><td class="c"><input type="checkbox" class="ck" data-id="3" aria-label="CAN_Baud"></td><td class="k"><code>CAN_Baud</code></td><td class="o">10000…1000000</td><td class="v">500000</td><td class="w">必须与 hfdcan1 的 500kbps 完全一致</td></tr>
+<tr data-row="4"><td class="n">4</td><td class="c"><input type="checkbox" class="ck" data-id="4" aria-label="ID_Addr"></td><td class="k"><code>ID_Addr</code></td><td class="o">1、2、…、32</td><td class="v">1（第二轴 2）</td><td class="w">帧 ID=(地址&lt;&lt;8)|包号，地址 1 → 0x0100</td></tr>
+<tr data-row="5"><td class="n">5</td><td class="c"><input type="checkbox" class="ck" data-id="5" aria-label="Checksum"></td><td class="k"><code>Checksum</code></td><td class="o">0x6B、XOR、CRC-8、Modbus、DMX512</td><td class="v">0x6B</td><td class="w">代码里写死的校验码就是 6B</td></tr>
+<tr data-row="6"><td class="n">6</td><td class="c"><input type="checkbox" class="ck" data-id="6" aria-label="CtrlMode"></td><td class="k"><code>CtrlMode</code></td><td class="o">CR_OPEN、CR_VFOC</td><td class="v">CR_VFOC</td><td class="w">闭环 FOC 才有保持力矩与位置闭环；开环没有</td></tr>
+<tr class="grp"><td colspan="6"><b>B. 运动与电流</b><span class="gsub">受滑环单路 2A 约束，电流统一按 1400mA</span></td></tr>
+<tr data-row="7"><td class="n">7</td><td class="c"><input type="checkbox" class="ck" data-id="7" aria-label="MotType"></td><td class="k"><code>MotType</code></td><td class="o">0.9°、1.8°</td><td class="v">1.8°</td><td class="w">X42S 是 1.8° 步距角电机</td></tr>
+<tr data-row="8"><td class="n">8</td><td class="c"><input type="checkbox" class="ck" data-id="8" aria-label="Ma"></td><td class="k"><code>Ma</code></td><td class="o">200…5000（200 一档）</td><td class="v">1400</td><td class="w">开环相电流，与闭环上限对齐，防切开环冲高</td></tr>
+<tr data-row="9"><td class="n">9</td><td class="c"><input type="checkbox" class="ck" data-id="9" aria-label="Ma_Limit"></td><td class="k"><code>Ma_Limit</code></td><td class="o">200…5000（200 一档）</td><td class="v">1400</td><td class="w">FOC 闭环最大相电流，位置/速度模式真正生效的就是它；2A×70%</td></tr>
+<tr data-row="10"><td class="n">10</td><td class="c"><input type="checkbox" class="ck" data-id="10" aria-label="Vm_Limit"></td><td class="k"><code>Vm_Limit</code></td><td class="o">200…3000（RPM）</td><td class="v">1600</td><td class="w">X 固件闭环最高转速；云台够用，留余量</td></tr>
+<tr class="todo" data-row="11"><td class="n">11</td><td class="c"><input type="checkbox" class="ck" data-id="11" aria-label="Op_Limit"></td><td class="k"><code>Op_Limit</code></td><td class="o">200…5000（mV）</td><td class="v">5000（不动）</td><td class="w">只对 Emm 固件生效，X 固件下无效</td></tr>
+<tr class="todo" data-row="12"><td class="n">12</td><td class="c"><input type="checkbox" class="ck" data-id="12" aria-label="Dir"></td><td class="k"><code>Dir</code></td><td class="o">CW、CCW</td><td class="v">CW（不动）</td><td class="w">CAN 位置命令用有符号角度，方向由数值正负决定</td></tr>
+<tr class="todo" data-row="13"><td class="n">13</td><td class="c"><input type="checkbox" class="ck" data-id="13" aria-label="MStep"></td><td class="k"><code>MStep</code></td><td class="o">1…256</td><td class="v">16（不动）</td><td class="w">16 细分 = 3200 脉冲/圈，只在脉冲接口下有用</td></tr>
+<tr class="todo" data-row="14"><td class="n">14</td><td class="c"><input type="checkbox" class="ck" data-id="14" aria-label="MPlyer"></td><td class="k"><code>MPlyer</code></td><td class="o">Disable、Enable</td><td class="v">Enable（不动）</td><td class="w">内部高细分插补，减小低速抖动</td></tr>
+<tr class="todo" data-row="15"><td class="n">15</td><td class="c"><input type="checkbox" class="ck" data-id="15" aria-label="En"></td><td class="k"><code>En</code></td><td class="o">L、H、Hold</td><td class="v">Hold（不动）</td><td class="w">上电自动使能并保持位置</td></tr>
+<tr data-row="16"><td class="n">16</td><td class="c"><input type="checkbox" class="ck" data-id="16" aria-label="S_Vel_IS"></td><td class="k"><code>S_Vel_IS</code></td><td class="o">Disable、Enable</td><td class="v">Disable</td><td class="w">Emm 固件速度环，X 固件下不要开</td></tr>
+<tr data-row="17"><td class="n">17</td><td class="c"><input type="checkbox" class="ck" data-id="17" aria-label="S_PosTDP"></td><td class="k"><code>S_PosTDP</code></td><td class="o">Disable、Enable</td><td class="v">Disable</td><td class="w">开了位置角度放大 100 倍（发 3600 实际转 36000），会直接飞出去</td></tr>
+<tr class="grp"><td colspan="6"><b>C. 通讯应答与保护</b><span class="gsub">电流 1400 &lt; Clog_Ma 最低档 1800，堵转保护不成立</span></td></tr>
+<tr data-row="18"><td class="n">18</td><td class="c"><input type="checkbox" class="ck" data-id="18" aria-label="Response"></td><td class="k"><code>Response</code></td><td class="o">None、Receive、Reached、Both、Other</td><td class="v">Receive</td><td class="w">只回「收到命令」；想抓到位信号改 Reached</td></tr>
+<tr data-row="19"><td class="n">19</td><td class="c"><input type="checkbox" class="ck" data-id="19" aria-label="Clog_Pro"></td><td class="k"><code>Clog_Pro</code></td><td class="o">Disable、Enable、AutoZero</td><td class="v">Disable</td><td class="w">Clog_Ma 最低 1800 &gt; Ma_Limit 1400，保护不可能触发，留着是心理安慰</td></tr>
+<tr class="todo" data-row="20"><td class="n">20</td><td class="c"><input type="checkbox" class="ck" data-id="20" aria-label="Clog_Rpm"></td><td class="k"><code>Clog_Rpm</code></td><td class="o">2…30（RPM）</td><td class="v">2（无效项）</td><td class="w">堵转判据之一：转速低于此值；保护已关，不生效</td></tr>
+<tr class="todo" data-row="21"><td class="n">21</td><td class="c"><input type="checkbox" class="ck" data-id="21" aria-label="Clog_Ma"></td><td class="k"><code>Clog_Ma</code></td><td class="o">1800、3000、…、3600（mA）</td><td class="v">1800（无效项）</td><td class="w">堵转判据之二：电流高于此值；最低档已高于 1400，不可达</td></tr>
+<tr class="todo" data-row="22"><td class="n">22</td><td class="c"><input type="checkbox" class="ck" data-id="22" aria-label="Clog_Ms"></td><td class="k"><code>Clog_Ms</code></td><td class="o">400…6000（ms）</td><td class="v">2000（无效项）</td><td class="w">堵转判据之三：持续此时间；保护已关，不生效</td></tr>
+<tr class="todo" data-row="23"><td class="n">23</td><td class="c"><input type="checkbox" class="ck" data-id="23" aria-label="UartBaud"></td><td class="k"><code>UartBaud</code></td><td class="o">9600…921600</td><td class="v">115200（不动）</td><td class="w">不走串口控制，保持默认</td></tr>
+<tr class="grp"><td colspan="6"><b>D. 回零</b><span class="gsub">只有需要绝对零点时才用；上电不自动回零</span></td></tr>
+<tr data-row="24"><td class="n">24</td><td class="c"><input type="checkbox" class="ck" data-id="24" aria-label="O_Set"></td><td class="k"><code>O_Set</code></td><td class="o">Set O、Clear O、Exit</td><td class="v">Set O</td><td class="w">需要时手动执行一次回零，把当前位置存为零点</td></tr>
+<tr data-row="25"><td class="n">25</td><td class="c"><input type="checkbox" class="ck" data-id="25" aria-label="O_Mode"></td><td class="k"><code>O_Mode</code></td><td class="o">Nearest、Dir、Senless、EndStop、AbsZero</td><td class="v">Nearest</td><td class="w">单圈就近回零，路径最短</td></tr>
+<tr data-row="26"><td class="n">26</td><td class="c"><input type="checkbox" class="ck" data-id="26" aria-label="O_Dir"></td><td class="k"><code>O_Dir</code></td><td class="o">CW、CCW</td><td class="v">CW</td><td class="w">回零方向，按机械结构定</td></tr>
+<tr data-row="27"><td class="n">27</td><td class="c"><input type="checkbox" class="ck" data-id="27" aria-label="O_Vel"></td><td class="k"><code>O_Vel</code></td><td class="o">30…300（RPM）</td><td class="v">60</td><td class="w">回零速度，慢而稳</td></tr>
+<tr data-row="28"><td class="n">28</td><td class="c"><input type="checkbox" class="ck" data-id="28" aria-label="O_Tmo_Ms"></td><td class="k"><code>O_Tmo_Ms</code></td><td class="o">10000…180000（ms）</td><td class="v">20000</td><td class="w">20 秒找不到零点就报错退出</td></tr>
+<tr data-row="29"><td class="n">29</td><td class="c"><input type="checkbox" class="ck" data-id="29" aria-label="O_SL_Rpm"></td><td class="k"><code>O_SL_Rpm</code></td><td class="o">30…300（RPM）</td><td class="v">30</td><td class="w">碰撞回零：转速低于此值判「碰到」</td></tr>
+<tr data-row="30"><td class="n">30</td><td class="c"><input type="checkbox" class="ck" data-id="30" aria-label="O_SL_Ma"></td><td class="k"><code>O_SL_Ma</code></td><td class="o">200…3000（mA）</td><td class="v">800</td><td class="w">碰撞回零：电流高于此值判「碰到」</td></tr>
+<tr data-row="31"><td class="n">31</td><td class="c"><input type="checkbox" class="ck" data-id="31" aria-label="O_SL_Ms"></td><td class="k"><code>O_SL_Ms</code></td><td class="o">20…300（ms）</td><td class="v">100</td><td class="w">碰撞回零：持续此时间确认</td></tr>
+<tr data-row="32"><td class="n">32</td><td class="c"><input type="checkbox" class="ck" data-id="32" aria-label="O_SL_RP"></td><td class="k"><code>O_SL_RP</code></td><td class="o">BaseOnMa、2.0°…50.0°</td><td class="v">2.0°</td><td class="w">碰停后回退 2°，离开死点</td></tr>
+<tr data-row="33"><td class="n">33</td><td class="c"><input type="checkbox" class="ck" data-id="33" aria-label="O_POT_En"></td><td class="k"><code>O_POT_En</code></td><td class="o">Disable、Enable</td><td class="v">Disable</td><td class="w">上电自动回零关闭，避免每次上电云台自转</td></tr>
+<tr data-row="34"><td class="n">34</td><td class="c"><input type="checkbox" class="ck" data-id="34" aria-label="PRWindow"></td><td class="k"><code>PRWindow</code></td><td class="o">0.2°…3.0°</td><td class="v">0.8°</td><td class="w">位置到达窗口，误差进 0.8° 内回 9F 到位</td></tr>
+<tr class="grp"><td colspan="6"><b>E. 显示、按键、杂项</b><span class="gsub">不影响控制，按调试方便设置</span></td></tr>
+<tr data-row="35"><td class="n">35</td><td class="c"><input type="checkbox" class="ck" data-id="35" aria-label="Hide"></td><td class="k"><code>Hide</code></td><td class="o">Disable、Enable</td><td class="v">Disable</td><td class="w">保留开机 LOGO，屏上能看到固件版本字样</td></tr>
+<tr data-row="36"><td class="n">36</td><td class="c"><input type="checkbox" class="ck" data-id="36" aria-label="Lock"></td><td class="k"><code>Lock</code></td><td class="o">Disable、Enable</td><td class="v">Disable</td><td class="w">调试期短按 Enter 进菜单；定型后改 Enable 防误碰</td></tr>
+<tr data-row="37"><td class="n">37</td><td class="c"><input type="checkbox" class="ck" data-id="37" aria-label="Cal"></td><td class="k"><code>Cal</code></td><td class="o">Cal_MFL、Cal_NHS</td><td class="v">Cal_MFL</td><td class="w">首次上电校准一次（测磁链+编码器线性化），之后不用再校</td></tr>
+<tr data-row="38"><td class="n">38</td><td class="c"><input type="checkbox" class="ck" data-id="38" aria-label="EmmTurbo"></td><td class="k"><code>EmmTurbo</code></td><td class="o">Disable、Enable</td><td class="v">Disable</td><td class="w">只对 Emm 固件有效，X 固件下无作用</td></tr>
+<tr data-row="39"><td class="n">39</td><td class="c"><input type="checkbox" class="ck" data-id="39" aria-label="P_Pul"></td><td class="k"><code>P_Pul</code></td><td class="o">PUL_OFF、PUL_ENA、ESI_RCO、pLR_ESI</td><td class="v">PUL_OFF</td><td class="w">不用脉冲/方向接口，关掉不占引脚功能</td></tr>
+<tr data-row="40"><td class="n">40</td><td class="c"><input type="checkbox" class="ck" data-id="40" aria-label="AutoSDD"></td><td class="k"><code>AutoSDD</code></td><td class="o">Disable、Enable</td><td class="v">Disable</td><td class="w">关自动息屏，调试时屏常亮能看状态</td></tr>
+<tr data-row="41"><td class="n">41</td><td class="c"><input type="checkbox" class="ck" data-id="41" aria-label="Restore"></td><td class="k"><code>Restore</code></td><td class="o">Yes、No</td><td class="v">No</td><td class="w">不要恢复出厂</td></tr>
+<tr data-row="42"><td class="n">42</td><td class="c"><input type="checkbox" class="ck" data-id="42" aria-label="Exit"></td><td class="k"><code>Exit</code></td><td class="o">—</td><td class="v">退出</td><td class="w">长按 Next 1 秒也能退回角度界面</td></tr>
+</table>
+
+<div class="note">两条硬约束写在这里，改参数前先读：①滑环单路额定 2A，所以 <code>Ma_Limit</code> 不得高于 1600；②<code>Clog_Ma</code> 最低档 1800 &gt; 1400，堵转保护在本配置下物理上不可能触发，必须靠软件侧兜底。</div>
+
+<h2>定稿后可写进代码的常量</h2>
+<pre>#define ZDT_MA_LIMIT      1400  /* 相电流上限 mA：受滑环单路 2A 约束，2A*70%，不要改大 */
+#define ZDT_GIM_ACC       120   /* RPM/S 加速度，1.4A 下别超过 150，否则加速段丢步 */
+#define ZDT_GIM_VMAX      5000  /* 0.1RPM 单位 = 500RPM */
+#define ZDT_POS_WINDOW    8     /* 0.1° 单位 = 0.8°，与 PRWindow 对齐 */</pre>
+
+<h2>改完怎么验</h2>
+<div class="card"><ol>
+<li><b>通不通</b>：手拧轴，锁死 = 使能成功；仍松 → 查 A 组 6 项。</li>
+<li><b>电流有没有被钳住</b>：读系统状态 <code>43 7A 6B</code>，看相电流字段是否稳定压在 1400mA 附近。</li>
+<li><b>力矩够不够</b>：跑一次最大加速度的位置命令，看位置误差是否持续超 <code>PRWindow 0.8°</code>；超了就把加速度降一档，别加电流。</li>
+<li><b>滑环温升</b>：连续跑 10 分钟，摸滑环外壳；烫手就降到 1200mA 并把加速度再降。</li>
+<li><b>保护兜底</b>：连续 3 次「目标−实际 &gt; 2°」就发 <code>FE 98</code> 急停；建议滑环通道串 1.5A PTC 保险丝。</li>
+</ol></div>
+<p class="sub">依据：ZDT_X42S 第二代闭环步进电机用户手册 V1.0.5（2026-05-27）1.10 参数设置菜单 P14–P22、5.3 运动控制命令、5.5 参数读取。</p>
+</div>
+<script>
+(function(){
+  var KEY='zdt_cfg_1400', boxes=[].slice.call(document.querySelectorAll('.ck')),
+      prog=document.getElementById('prog');
+  function sync(){
+    var n=0, ids=[];
+    boxes.forEach(function(b){ if(b.checked){ n++; ids.push(b.dataset.id); b.closest('tr').classList.add('done'); } else { b.closest('tr').classList.remove('done'); } });
+    prog.textContent='已勾 '+n+' / '+boxes.length;
+    try{ localStorage.setItem(KEY, JSON.stringify(ids)); }catch(e){}
+  }
+  try{
+    var saved=JSON.parse(localStorage.getItem(KEY)||'[]');
+    boxes.forEach(function(b){ if(saved.indexOf(b.dataset.id)>=0) b.checked=true; });
+  }catch(e){}
+  boxes.forEach(function(b){ b.addEventListener('change', sync); });
+  document.getElementById('btnReset').addEventListener('click', function(){ boxes.forEach(function(b){ b.checked=false; }); sync(); });
+  document.getElementById('btnPrint').addEventListener('click', function(){ window.print(); });
+  sync();
+})();
+</script>
+</body></html>

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZDT X42S · CAN 发一帧使能（图解版）</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#fff; --ink:#1f2328; --dim:#5b6572; --line:#e3e8ef;
+    --blue:#2f6fed; --purple:#8b5cf6; --amber:#e08a00; --green:#0f9d58; --red:#d93025;
+    --mono:"Cascadia Mono","Consolas","JetBrains Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 20px 80px;background:var(--bg);color:var(--ink);
+       font:15px/1.75 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;}
+  .wrap{max-width:1000px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.3px}
+  .sub{color:var(--dim);margin:0 0 28px;font-size:14px}
+  h2{font-size:19px;margin:44px 0 14px;padding-left:12px;border-left:4px solid var(--blue)}
+  h3{font-size:16px;margin:26px 0 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;
+        box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .lead{background:#eef3ff;border-left:4px solid var(--blue);border-radius:8px;padding:14px 18px;
+        margin:0 0 10px;font-size:15px}
+  code{font-family:var(--mono);background:#eef1f6;border-radius:5px;padding:1px 6px;font-size:13.5px}
+  pre{background:#0f172a;color:#e6edf3;border-radius:10px;padding:16px 18px;overflow:auto;
+      font-family:var(--mono);font-size:13.5px;line-height:1.7;margin:12px 0}
+  pre .c{color:#7d8ba1;font-style:normal}
+  pre .k{color:#ffb86c}
+  pre .n{color:#8be9fd}
+  pre .s{color:#a3e635}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:#f1f4f9;font-weight:600}
+  tbody tr:nth-child(even){background:#fafbfd}
+  .mono{font-family:var(--mono)}
+  /* 字节条 */
+  .bytes{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 8px}
+  .b{width:112px;border-radius:10px;padding:10px 0 8px;text-align:center;color:#fff;
+     font-family:var(--mono);box-shadow:0 2px 6px rgba(16,24,40,.12)}
+  .b b{display:block;font-size:20px;line-height:1.2}
+  .b span{display:block;font-size:11.5px;opacity:.92;font-family:"Microsoft YaHei",sans-serif;margin-top:3px}
+  .b.idx{background:#1f2937;width:44px;box-shadow:none;padding:10px 0;font-size:12px}
+  .b.idx b{font-size:13px}
+  .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;gap:0;align-items:center;margin:18px 0}
+  .node{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:14px 10px;text-align:center;
+        box-shadow:0 2px 8px rgba(16,24,40,.06)}
+  .node .t{font-weight:700;font-size:14.5px}
+  .node .d{color:var(--dim);font-size:12.5px;font-family:var(--mono);margin-top:4px}
+  .arw{color:#9aa4b2;font-size:22px;text-align:center;padding:0 8px}
+  .note{background:#fff8e6;border-left:4px solid var(--amber);border-radius:8px;padding:12px 16px;margin:12px 0}
+  .warn{background:#fdecea;border-left:4px solid var(--red);border-radius:8px;padding:12px 16px;margin:12px 0}
+  .ok{background:#e9f7ef;border-left:4px solid var(--green);border-radius:8px;padding:12px 16px;margin:12px 0}
+  .tag{font-size:11.5px;padding:1px 7px;border-radius:999px;background:#eef1f6;color:var(--dim);
+       font-family:var(--mono);margin-left:6px}
+  .toc{columns:2;font-size:14px;color:var(--dim)}
+  .toc a{color:#2f6fed;text-decoration:none}
+  .cap{color:var(--dim);font-size:12.5px;text-align:center;margin:6px 0 0}
+  svg{max-width:100%;height:auto;display:block;margin:0 auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.arw{transform:rotate(90deg);padding:4px 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>ZDT X42S · CAN 链路：发一帧“使能”</h1>
+<p class="sub">X 固件 V2.0 · 500 kbps 经典扩展帧 · 地址 1 · 校验码固定 0x6B　　｜　　阶段 1 唯一目标：让 <code>TXBRP</code> 归零</p>
+
+<p class="lead"><b>一句话总纲：</b>你要做的事只有一件——把 <b>5 个字节</b>装进一个<b>信封</b>，交给 HAL，HAL 交给硬件，硬件把它们发到两根线（CANH / CANL）上。信封 = 帧头（ID + 字节数），内容 = 那 5 个字节。电机按 ID 认领帧，再看第一个字节判断“要我干什么”。</p>
+
+<h2>1. 全景数据流</h2>
+<div class="card">
+  <svg viewBox="0 0 960 176" role="img" aria-label="数据流">
+    <defs>
+      <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#9aa4b2"/>
+      </marker>
+    </defs>
+    <!-- box1 -->
+    <rect x="8" y="46" width="176" height="84" rx="12" fill="#fff" stroke="#e3e8ef" stroke-width="1.6"/>
+    <text x="96" y="72" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f2328">① 你的 5 个字节</text>
+    <text x="96" y="97" text-anchor="middle" font-size="13" font-family="Consolas,monospace" fill="#2f6fed">F3 AB 01 00 6B</text>
+    <text x="96" y="117" text-anchor="middle" font-size="11.5" fill="#5b6572">功能码 辅助码 参数 参数 校验</text>
+
+    <line x1="188" y1="88" x2="228" y2="88" stroke="#9aa4b2" stroke-width="1.8" marker-end="url(#a)"/>
+    <text x="208" y="78" text-anchor="middle" font-size="11" fill="#5b6572">装上</text>
+
+    <!-- box2 -->
+    <rect x="232" y="46" width="196" height="84" rx="12" fill="#fff" stroke="#e3e8ef" stroke-width="1.6"/>
+    <text x="330" y="72" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f2328">② 帧头（信封）</text>
+    <text x="330" y="96" text-anchor="middle" font-size="13" font-family="Consolas,monospace" fill="#8b5cf6">ID = 0x0100</text>
+    <text x="330" y="116" text-anchor="middle" font-size="13" font-family="Consolas,monospace" fill="#8b5cf6">DLC = 5 字节，扩展帧</text>
+
+    <line x1="432" y1="88" x2="472" y2="88" stroke="#9aa4b2" stroke-width="1.8" marker-end="url(#a)"/>
+    <text x="452" y="78" text-anchor="middle" font-size="11" fill="#5b6572">调用</text>
+
+    <!-- box3 -->
+    <rect x="476" y="46" width="196" height="84" rx="12" fill="#fff" stroke="#e3e8ef" stroke-width="1.6"/>
+    <text x="574" y="70" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f2328">③ HAL 发送函数</text>
+    <text x="574" y="90" text-anchor="middle" font-size="11.5" font-family="Consolas,monospace" fill="#0f9d58">AddMessageToTxFifoQ</text>
+    <text x="574" y="112" text-anchor="middle" font-size="11.5" fill="#5b6572">只负责入队，立刻返回</text>
+
+    <line x1="676" y1="88" x2="716" y2="88" stroke="#9aa4b2" stroke-width="1.8" marker-end="url(#a)"/>
+    <text x="696" y="78" text-anchor="middle" font-size="11" fill="#5b6572">写寄存器</text>
+
+    <!-- box4 -->
+    <rect x="720" y="46" width="130" height="84" rx="12" fill="#fff" stroke="#e3e8ef" stroke-width="1.6"/>
+    <text x="785" y="74" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f2328">④ 硬件 FDCAN</text>
+    <text x="785" y="99" text-anchor="middle" font-size="11.5" fill="#5b6572">队列 → 逐位发送</text>
+    <text x="785" y="118" text-anchor="middle" font-size="11.5" font-family="Consolas,monospace" fill="#e08a00">TXBRP 归零</text>
+
+    <line x1="854" y1="88" x2="894" y2="88" stroke="#9aa4b2" stroke-width="1.8" marker-end="url(#a)"/>
+    <text x="874" y="78" text-anchor="middle" font-size="11" fill="#5b6572">总线</text>
+
+    <!-- box5 -->
+    <rect x="898" y="46" width="58" height="84" rx="12" fill="#2f6fed" stroke="#2f6fed"/>
+    <text x="927" y="82" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">电</text>
+    <text x="927" y="102" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">机</text>
+    <text x="927" y="122" text-anchor="middle" font-size="10.5" fill="#dbe7ff">ACK</text>
+  </svg>
+  <p class="cap">你一帧都还没发的时候，脑子里只需要这条链：<b>字节 → 信封 → HAL → 硬件 → 总线</b>。断在哪一环，现象是不同的（后文第 6 节的决策树）。</p>
+</div>
+
+<h2>2. 段 ①：准备 5 个字节</h2>
+<div class="card">
+  <div class="bytes">
+    <div class="b idx"><b>d[0]</b></div>
+    <div class="b" style="background:#2f6fed"><b>F3</b><span>功能码 · 使能命令</span></div>
+    <div class="b" style="background:#8b5cf6"><b>AB</b><span>辅助码 · 写死</span></div>
+    <div class="b" style="background:#e08a00"><b>01</b><span>01 使能 / 00 不使能</span></div>
+    <div class="b" style="background:#e08a00"><b>00</b><span>00 立即执行</span></div>
+    <div class="b" style="background:#0f9d58"><b>6B</b><span>校验码 · 永远最后</span></div>
+  </div>
+  <p class="cap" style="text-align:left">对应手册 5.3.2 的格式行 <code>Addr F3 AB &lt;使能&gt; &lt;同步&gt; 6B</code>，只是<b>把地址拿掉了</b>——地址在 CAN 里进了 ID，不在数据里，所以 6 字节变 5 字节。</p>
+
+<pre><span class="c">/* 开 8 个，只给前 5 个初值，剩下 3 个自动为 0 */</span>
+<span class="k">uint8_t</span> d[<span class="n">8</span>] = {<span class="s">0xF3, 0xAB, 0x01, 0x00, 0x6B</span>};</pre>
+
+  <div class="note"><b>为什么是 8 不是 5？</b> HAL 往消息 RAM 拷贝时按 <b>4 字节一步</b>读（<code>stm32h7xx_hal_fdcan.c:6181</code>），DLC=5 时会读到 <code>d[4..7]</code>。只有 5 个元素属于<b>越界读</b>（未定义行为，开优化/静态检查会报）。总线上仍只发 5 字节——发多少由 DLC 决定，不由数组长度决定。</div>
+</div>
+
+<h2>3. 段 ②：写帧头（3 个关键 + 3 个固定）</h2>
+<div class="card">
+<pre><span class="c">/* 先全清零，然后只改需要改的 */</span>
+FDCAN_TxHeaderTypeDef tx = {<span class="n">0</span>};
+
+tx.Identifier    = (<span class="k">uint32_t</span>)addr &lt;&lt; <span class="n">8</span>;   <span class="c">/* ① ID 里放地址 → 1 变 0x0100 */</span>
+tx.IdType        = FDCAN_EXTENDED_ID;     <span class="c">/* ② 永远扩展帧 */</span>
+tx.DataLength    = FDCAN_DLC_BYTES_5;     <span class="c">/* ③ 我要发 5 个字节 */</span>
+
+tx.TxFrameType   = FDCAN_DATA_FRAME;      <span class="c">/* 固定：数据帧 */</span>
+tx.FDFormat      = FDCAN_CLASSIC_CAN;     <span class="c">/* 固定：经典帧，不是 CAN FD */</span>
+tx.BitRateSwitch = FDCAN_BRS_OFF;         <span class="c">/* 固定：不切速率 */</span></pre>
+
+  <h3>ID 长什么样（29 位扩展 ID）</h3>
+  <svg viewBox="0 0 900 150" role="img" aria-label="ID 位布局">
+    <text x="0" y="18" font-size="12.5" fill="#5b6572">0x0100 = 二进制 0 0000 0001 0000 0000（29 位里只有 bit8 是 1）</text>
+    <rect x="0" y="34" width="390" height="42" fill="#eef1f6" stroke="#c9d2de"/>
+    <rect x="390" y="34" width="240" height="42" fill="#2f6fed" stroke="#2f6fed"/>
+    <rect x="630" y="34" width="240" height="42" fill="#8b5cf6" stroke="#8b5cf6"/>
+    <text x="195" y="61" text-anchor="middle" font-size="13" fill="#5b6572">恒 0（13 位）</text>
+    <text x="510" y="61" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">地址 addr = 1</text>
+    <text x="750" y="61" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">包序号 pkt = 0</text>
+    <text x="195" y="92" text-anchor="middle" font-size="11.5" fill="#8b94a3">bit28 … bit16</text>
+    <text x="510" y="92" text-anchor="middle" font-size="11.5" fill="#8b94a3">bit15 … bit8</text>
+    <text x="750" y="92" text-anchor="middle" font-size="11.5" fill="#8b94a3">bit7 … bit0</text>
+    <text x="0" y="122" font-size="12.5" font-family="Consolas,monospace" fill="#1f2328">Identifier = (addr &lt;&lt; 8) | pkt　　1 &lt;&lt; 8 = 0x0100，| 0 仍是 0x0100</text>
+    <text x="0" y="142" font-size="12" fill="#5b6572">反解：addr = (Identifier &gt;&gt; 8) &amp; 0xFF　　pkt = Identifier &amp; 0xFF　　（pkt 是拆包序号，不是重发次数）</text>
+  </svg>
+
+  <div class="warn"><b>最常见的致命笔误：</b><code>tx.DataLength = 5;</code>（写数字而不是枚举）<br>
+  <span class="mono">FDCAN_DLC_BYTES_5</span> 的真值是 <span class="mono">0x00050000</span>，即 <span class="mono">5&lt;&lt;16</span>。写 <span class="mono">5</span> 的后果：
+  <b>Debug 版</b> → <code>assert_param(IS_FDCAN_DLC(...))</code> 直接停住；<b>Release 版</b> → 5 落在无关位上，硬件读 DLC 字段得到 <b>0</b> → 发出一帧<b>零字节</b>，电机毫无反应，<b>而且不报错</b>。</div>
+</div>
+
+<h2>4. 段 ③：交给硬件（函数内部干了什么）</h2>
+<div class="card">
+<p><code>HAL_FDCAN_AddMessageToTxFifoQ(&amp;hfdcan1, &amp;tx, d)</code> 内部只有 4 个有效动作（源码 <code>stm32h7xx_hal_fdcan.c:2692</code>）：</p>
+<div class="flow">
+  <div class="node"><div class="t">检查状态</div><div class="d">State == BUSY?</div></div>
+  <div class="arw">›</div>
+  <div class="node"><div class="t">找空位</div><div class="d">TXFQS.TFQPI</div></div>
+  <div class="arw">›</div>
+  <div class="node"><div class="t">写进消息 RAM</div><div class="d">CopyMessageToRAM</div></div>
+  <div class="arw">›</div>
+  <div class="node"><div class="t">置发送请求</div><div class="d">TXBAR = 1&lt;&lt;PutIndex</div></div>
+</div>
+<p class="cap">然后 <b>立刻返回</b>。它<b>不等</b>总线发送完成——所以 <code>HAL_OK</code> 只代表“进队列了”。</p>
+
+<pre><span class="c">/* 驱动里的写法：只返回状态码，不打印、不死循环 */</span>
+hfdcan1.ErrorCode = HAL_FDCAN_ERROR_NONE;   <span class="c">/* HAL 内部只做 |=，不清零，必须先清 */</span>
+
+<span class="k">if</span> (HAL_FDCAN_AddMessageToTxFifoQ(&amp;hfdcan1, &amp;tx, d) != HAL_OK) {
+    <span class="k">return</span> -(<span class="k">int</span>)hfdcan1.ErrorCode;
+}
+<span class="k">return</span> <span class="n">0</span>;</pre>
+
+  <h3>三种失败，对应三个错误码（值来自 stm32h7xx_hal_fdcan.h:803-813）</h3>
+  <table>
+    <thead><tr><th style="width:120px">值</th><th style="width:190px">宏</th><th>含义 / 你该检查什么</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">0x00000008</td><td class="mono">ERROR_NOT_STARTED</td><td>外设没启动 → 漏了 <code>HAL_FDCAN_Start(&amp;hfdcan1)</code></td></tr>
+      <tr><td class="mono">0x00000020</td><td class="mono">ERROR_PARAM</td><td><code>TXBC.TFQS == 0</code> → CubeMX 里 Tx 配成了“专用缓冲”，要选 FIFO/Queue</td></tr>
+      <tr><td class="mono">0x00000200</td><td class="mono">ERROR_FIFO_FULL</td><td>16 格队列满 → 总线无 ACK：电机没上电／波特率错／缺 120Ω 终端</td></tr>
+    </tbody>
+  </table>
+  <div class="note">错误码是 <b>位或累积</b>的（<code>ErrorCode |= ...</code>），可能同时多个 bit → 打印成十六进制 <code>0x%08lX</code>，别用十进制。</div>
+</div>
+
+<h2>5. 段 ④⑤⑥：主程序三件事</h2>
+<div class="card">
+<pre><span class="k">int</span> main(<span class="k">void</span>)
+{
+    HAL_Init(); SystemClock_Config();
+    MX_GPIO_Init(); MX_FDCAN1_Init(); MX_USART1_UART_Init();
+
+<span class="c">    /* ④ 启动 CAN —— 漏了这句，每一帧都返回 NOT_STARTED */</span>
+    <span class="k">if</span> (HAL_FDCAN_Start(&amp;hfdcan1) != HAL_OK) { printf(<span class="s">"start fail\r\n"</span>); <span class="k">while</span>(<span class="n">1</span>){} }
+
+<span class="c">    /* ⑤ 发一帧使能，并解释结果（表现层负责打印） */</span>
+    <span class="k">int</span> st = zdt_send_enable(<span class="n">1</span>);
+    <span class="k">if</span> (st != <span class="n">0</span>) {
+        printf(<span class="s">"send fail err=0x%08lX state=%lu\r\n"</span>,
+               (<span class="k">unsigned long</span>)hfdcan1.ErrorCode, (<span class="k">unsigned long</span>)hfdcan1.State);
+        <span class="k">while</span>(<span class="n">1</span>){}          <span class="c">/* 阶段1：失败即冻结，等你按复位 */</span>
+    }
+    printf(<span class="s">"queued ok\r\n"</span>);
+
+<span class="c">    /* ⑥ 主循环：证明程序在跑 + 看帧有没有真发出去 */</span>
+    <span class="k">while</span> (<span class="n">1</span>) {
+        HAL_Delay(<span class="n">1000</span>);
+        printf(<span class="s">"alive TXBRP=0x%08lX\r\n"</span>, (<span class="k">unsigned long</span>)hfdcan1.Instance-&gt;TXBRP);
+    }
+}</pre>
+
+  <div class="grid2">
+    <div class="ok"><b>在设计上合理的做法</b><br>驱动层（段①②③）只返回状态码，<b>不 printf、不 while(1)</b>；表现层（main）负责打印和冻结。这样阶段 2、3 复用驱动时一行都不用改。</div>
+    <div class="warn"><b>不要这样写</b><br>在驱动里 <code>printf</code> + <code>while(1)</code>：会阻塞主循环、和串口初始化耦合、日后移植要回头改驱动，正式云台里还会“失败即卡死”。</div>
+  </div>
+</div>
+
+<h2>6. 怎么判断链路断在哪一环</h2>
+<div class="card">
+  <p><code>TXBRP</code> 是硬件里“每帧一个 bit”的待发标记，发完自动清。把上面代码跑起来看串口：</p>
+  <table>
+    <thead><tr><th style="width:34%">串口看到什么</th><th style="width:22%">说明</th><th>下一步查什么</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">send fail err=0x00000008</td><td>外设没启动</td><td>补 <code>HAL_FDCAN_Start()</code>，检查返回值</td></tr>
+      <tr><td class="mono">send fail err=0x00000020</td><td>Tx 配置错</td><td>CubeMX：FDCAN → Tx 模式选 <b>FIFO/Queue</b>，并分配 Tx FIFO 元素数（如 16）</td></tr>
+      <tr><td class="mono">send fail err=0x00000200</td><td>队列满</td><td>总线没人 ACK，见下一行</td></tr>
+      <tr><td class="mono">queued ok + TXBRP=0x00000001 一直不变</td><td>发不出去</td><td>波特率必须 <b>500K</b>；电机上电；CANH/CANL 没接反；两端 120Ω</td></tr>
+      <tr><td class="mono">queued ok + TXBRP 很快变 0</td><td>链路通了</td><td>手指拧电机轴：<b>拧不动</b> = 使能生效，阶段 1 完成</td></tr>
+    </tbody>
+  </table>
+  <div class="ok"><b>阶段 1 的唯一验收标准：<code>TXBRP</code> 从 1 变 0，且轴拧不动。</b> 其它现象都别管，也别急着写位置模式。</div>
+</div>
+
+<h2>7. 之前卡住的点，一句话版</h2>
+<div class="card">
+  <table>
+    <thead><tr><th style="width:38%">疑问</th><th>一句话</th></tr></thead>
+    <tbody>
+      <tr><td>为什么是 <code>addr &lt;&lt; 8</code>？</td><td>地址占 ID 的 bit15~8，包序号占 bit7~0</td></tr>
+      <tr><td>为什么 5 字节不是 6 字节？</td><td>串口那版的地址字节，在 CAN 里进了 ID，所以少一个</td></tr>
+      <tr><td>为什么 <code>d[8]</code> 不是 <code>d[5]</code>？</td><td>HAL 按 4 字节步长读，开 5 个会越界</td></tr>
+      <tr><td>为什么 <code>DLC_BYTES_5</code> 不是 <code>5</code>？</td><td>枚举真值是 <code>5&lt;&lt;16</code>；写 5 会变成 0 字节帧</td></tr>
+      <tr><td><code>AB</code> 有什么用？</td><td>该命令固定的“辅助码”，写死；漏了返回 <code>EE</code>。手册 41 处命令表都有这一栏</td></tr>
+      <tr><td><code>6B</code> 是什么？</td><td>校验码，永远最后一个字节（默认“固定校验”；改成 XOR/CRC 时才变）</td></tr>
+      <tr><td><code>HAL_OK</code> 算发成功了吗？</td><td>不算，只代表入队；<code>TXBRP</code> 归零才算发到总线上</td></tr>
+      <tr><td>为什么 <code>tx = {0}</code> 就够了？</td><td>剩下 6 个成员的正确答案恰好都是 0</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p class="cap" style="margin-top:36px">依据：《ZDT_X42S 第二代闭环步进电机用户手册 V1.0.5_260527》第 4.2 节（CAN 通讯）、5.3.2 节（使能命令）、7.1 节（校验码）；源码 <span class="mono">stm32h7xx_hal_fdcan.c</span> / <span class="mono">stm32h7xx_hal_fdcan.h</span>（STM32H7 HAL 1.11.x）。</p>
+
+</div>
+</body>
+</html>

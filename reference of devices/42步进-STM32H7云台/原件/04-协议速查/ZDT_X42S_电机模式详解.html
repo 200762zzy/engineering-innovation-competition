@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZDT_X42S 电机模式详解</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b6673;--line:#e3e8ee;--soft:#f6f8fa;--accent:#2f6feb;}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.75 "Microsoft YaHei","PingFang SC","Source Han Sans SC",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 34px 90px;display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1120px){.wrap{grid-template-columns:250px minmax(0,1fr);gap:44px;align-items:start}
+ .toc{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto}}
+.toc{border-left:3px solid var(--line);padding:4px 0;font-size:13.5px}
+.toc-t{font-weight:700;color:var(--muted);letter-spacing:.08em;padding:0 0 8px 12px;font-size:12px}
+.toc ul{list-style:none;margin:0;padding:0}
+.toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 12px;border-left:2px solid transparent;margin-left:-3px}
+.toc a:hover{color:var(--accent);background:var(--soft);border-left-color:var(--accent)}
+.toc .l3 a{padding-left:26px;font-size:12.8px;opacity:.9}
+article{min-width:0}
+h1{font-size:27px;line-height:1.35;margin:0 0 6px;padding-bottom:14px;border-bottom:2px solid var(--line)}
+h2{font-size:20px;margin:38px 0 12px;padding-left:12px;border-left:5px solid var(--accent);line-height:1.4}
+h3{font-size:17px;margin:26px 0 8px;color:#111}
+p{margin:10px 0}strong{font-weight:700;color:#000}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:.9em;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:#1a5fb4;white-space:nowrap}
+pre{background:#282c34;color:#e8eaed;border-radius:8px;padding:14px 16px;overflow:auto;margin:14px 0;line-height:1.6;font-size:13.4px}
+pre code{background:none;border:0;padding:0;color:inherit;white-space:pre;font-size:13.4px}
+.tw{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:14.2px;background:#fff}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#eef2f7;font-weight:700;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfe}
+td code{white-space:normal}
+ul,ol{margin:10px 0;padding-left:26px}li{margin:5px 0}li>ul,li>ol{margin:5px 0}
+blockquote{margin:14px 0;padding:10px 16px;background:var(--soft);border-left:4px solid var(--accent);border-radius:0 6px 6px 0;color:#33404f}
+blockquote p{margin:0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent)}
+@media print{.toc{display:none}.wrap{display:block;max-width:none;padding:0}body{font-size:11pt}
+ pre{white-space:pre-wrap;word-break:break-all;background:#f5f5f5;color:#111;border:1px solid #ddd}
+ table{font-size:9.5pt}th{background:#eee}h2,h3{page-break-after:avoid}tr{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="toc"><div class="toc-t">目录</div><ul>
+<li class="l2"><a href="#sec2">0. 先分清三层"模式"，否则一定选错</a></li>
+<li class="l2"><a href="#sec3">1. X 固件运动模式速查表</a></li>
+<li class="l2"><a href="#sec4">2. 逐个模式：原理 → 什么时候用 → 为什么</a></li>
+<li class="l3"><a href="#sec5">2.1 使能控制 <code>F3</code></a></li>
+<li class="l3"><a href="#sec6">2.2 力矩模式 <code>F5</code></a></li>
+<li class="l3"><a href="#sec7">2.3 力矩模式限速控制 <code>C5</code></a></li>
+<li class="l3"><a href="#sec8">2.4 速度模式 <code>F6</code></a></li>
+<li class="l3"><a href="#sec9">2.5 速度模式限电流控制 <code>C6</code></a></li>
+<li class="l3"><a href="#sec10">2.6 直通限速位置模式 <code>FB</code></a></li>
+<li class="l3"><a href="#sec11">2.7 直通限速位置模式限电流控制 <code>CB</code></a></li>
+<li class="l3"><a href="#sec12">2.8 梯形曲线加减速位置模式 <code>FD</code>（X 固件的"标准答案"）</a></li>
+<li class="l3"><a href="#sec13">2.9 梯形曲线加减速位置模式限电流控制 <code>CD</code> = 力位混合</a></li>
+<li class="l3"><a href="#sec14">2.10 快速梯形曲线位置模式 <code>F1</code> + <code>FC</code>（X，需固件 ≥ V2.0.0）</a></li>
+<li class="l3"><a href="#sec15">2.11 立即停止 <code>FE 98</code></a></li>
+<li class="l3"><a href="#sec16">2.12 触发多机同步运动 <code>FF 66</code></a></li>
+<li class="l2"><a href="#sec17">3. 三个"子开关"决定同一条命令的行为</a></li>
+<li class="l2"><a href="#sec18">4. 回零模式 00–05 怎么选</a></li>
+<li class="l2"><a href="#sec19">5. 按场景直接查</a></li>
+<li class="l2"><a href="#sec20">6. 为什么"X 固件 + 位置模式"适合复杂机构（手册 1.3 原文依据）</a></li>
+<li class="l2"><a href="#sec21">7. 常见坑（都是手册里明写或明确可推出来的）</a></li>
+<li class="l2"><a href="#sec22">8. 配套命令（模式之外但常常一起用）</a></li>
+<li class="l2"><a href="#sec23">9. 一页决策流程</a></li>
+<li class="l2"><a href="#sec24">10. 本文事实核对（可复核）</a></li>
+</ul></nav>
+<article>
+<h1 id="sec1">ZDT_X42S 电机模式详解：什么模式、什么时候用、为什么</h1>
+<blockquote><p>依据《ZDT_X42S 第二代闭环步进电机用户手册 V1.0.5_260527》（110 页）第 1.3、3、5.3、5.4、5.6 章整理。 全部帧示例默认：校验码固定 <code>6B</code>、地址 1、X 固件、串口/RS485 写法；CAN 只需把地址挪进 ID（ID = (Addr&lt;&lt;8)|Packet，数据域去掉地址首字节）。</p></blockquote>
+<hr>
+<h2 id="sec2">0. 先分清三层"模式"，否则一定选错</h2>
+<p>很多人问"用什么模式"，其实混了三件不同的事：</p>
+<div class="tw"><table>
+<thead><tr><th>层级</th><th>有哪些</th><th>什么时候定</th></tr></thead>
+<tbody>
+<tr><td><strong>① 控制方式</strong>（物理层）</td><td>脉冲/方向、串口 TTL、RS485、CAN、DMX512</td><td>买板子/接线时定</td></tr>
+<tr><td><strong>② 固件类型</strong>（算法）</td><td>X 固件、Emm5.0 固件（含狂暴模式）</td><td>出厂定，X 固件可在 FWType 菜单改</td></tr>
+<tr><td><strong>③ 运动模式</strong>（本条命令干什么）</td><td>力矩 / 速度 / 位置（4 种实现）</td><td>每条命令现场选</td></tr>
+</tbody></table></div>
+<p><strong>②决定你能用哪些③</strong>：力矩模式、力位混合（限电流变体）、标准梯形曲线只有 <strong>X 固件</strong>有；Emm 固件只有速度模式和位置模式（另一种格式）+ 狂暴模式。所以"我该用什么运动模式"必须先确认固件。</p>
+<p>本机已确认：<strong>X42S_V2.0 板、X 固件</strong>（V2.0 是硬件代次，固件版本用 <code>01 1F 6B</code> 读）。</p>
+<hr>
+<h2 id="sec3">1. X 固件运动模式速查表</h2>
+<div class="tw"><table>
+<thead><tr><th>模式</th><th>功能码</th><th>命令长度</th><th>一句话</th><th>典型用途</th><th>千万别用在这</th></tr></thead>
+<tbody>
+<tr><td>使能</td><td><code>F3 AB</code></td><td>5B</td><td>上/下电（抱闸）</td><td>任何运动前</td><td>—</td></tr>
+<tr><td><strong>力矩</strong></td><td><code>F5</code></td><td>9B</td><td>只给电流（力矩），不管角度和转速</td><td>恒张力、夹爪、压紧、力控</td><td>定位、会一直加速到堵转</td></tr>
+<tr><td>力矩限速</td><td><code>C5</code></td><td>11B</td><td>力矩 + 最高转速上限</td><td>卷绕、收放线</td><td>定位</td></tr>
+<tr><td><strong>速度</strong></td><td><code>F6</code></td><td>9B</td><td>只给转速，不管角度</td><td>转盘、连续旋转、输送</td><td>要指向角度</td></tr>
+<tr><td>速度限流</td><td><code>C6</code></td><td>11B</td><td>速度 + 电流上限（出力上限）</td><td>轻载旋转、防撞</td><td>定位</td></tr>
+<tr><td>直通位置</td><td><code>FB</code></td><td>12B</td><td>给角度 + 速度上限，<strong>无加减速规划</strong></td><td>小步距、快速跟随、云台粗调</td><td>大行程（起停阶跃）、重载</td></tr>
+<tr><td>直通限流位置</td><td><code>CB</code></td><td>14B</td><td>直通位置 + 电流上限</td><td>机构有碰撞风险的小步距</td><td>大行程</td></tr>
+<tr><td><strong>梯形位置</strong></td><td><code>FD</code></td><td>16B</td><td>给角度 + 加/减加速度 + 最大速度</td><td>大行程定位、重载、机械臂</td><td>高频更新（带宽浪费）</td></tr>
+<tr><td>梯形限流位置</td><td><code>CD</code></td><td>18B</td><td>梯形 + 电流上限 = <strong>力位混合</strong></td><td>大行程 + 怕撞坏 + 限力矩</td><td>高频更新</td></tr>
+<tr><td><strong>快速梯形</strong></td><td><code>F1</code>+<code>FC</code></td><td>13B+7B</td><td>参数只发一次，之后每次只发 4 字节角度</td><td>云台、连续轨迹、高频更新</td><td>参数要频繁变</td></tr>
+<tr><td>立即停止</td><td><code>FE 98</code></td><td>5B</td><td>急停</td><td>异常/超时</td><td>当减速停用（是急停）</td></tr>
+<tr><td>触发同步</td><td><code>FF 66</code></td><td>4B</td><td>让缓存了命令的电机同时启动</td><td>多轴/多机同步</td><td>—</td></tr>
+</tbody></table></div>
+<blockquote><p>命令长度 = 地址 + 功能码 + 数据 + 校验（单包 ≤8 字节）；超过 7 字节按"每包重复功能码 + 7 字节"拆包。</p></blockquote>
+<hr>
+<h2 id="sec4">2. 逐个模式：原理 → 什么时候用 → 为什么</h2>
+<h3 id="sec5">2.1 使能控制 <code>F3</code></h3>
+<pre><code>Addr F3 AB &lt;使能 00/01&gt; &lt;同步 00/01&gt; 6B     例: 01 F3 AB 01 00 6B</code></pre>
+<ul><li><code>01</code> = 使能（电机上力，保持位置）；<code>00</code> = 不使能（<strong>轴可以手拧动</strong>）。</li><li>为什么必要：不使能时电机不输出保持力矩，位置环也不起作用。上电默认状态取决于参数，做云台/机械臂一定要先显式使能，否则第一次位置命令可能"纹丝不动"或"掉下来"。</li><li>同步标志 = <code>01</code> 可让多轴同时使能，避免某轴先上力把机构顶歪。</li></ul>
+<h3 id="sec6">2.2 力矩模式 <code>F5</code></h3>
+<pre><code>Addr F5 &lt;符号 00/01&gt; &lt;斜率 mA/S&gt; &lt;电流 mA&gt; &lt;同步&gt; 6B</code></pre>
+<ul><li>符号：<code>00</code>=CW（正电流）、<code>01</code>=CCW（负电流）；斜率 0–65535 mA/S；电流 0–5000 mA（<code>0x1388</code>）。</li><li><strong>本质</strong>：只闭环 q 轴电流，电机输出力矩 ∝ 电流；<strong>没有任何角度或转速目标</strong>。</li><li>什么时候用：恒张力收放线、气动夹爪替代、压紧/贴合、按键按压、需要"给多大力"的场景。</li><li>为什么<strong>不能</strong>当定位用：负载一变，转速就变，没有速度环会一直加速直到失步/堵转；断电或换姿态后角度完全不可知。手册也明确"无力矩模式"是 Emm 固件的缺点、X 固件的卖点——它的定位价值在力控，不在运动。</li></ul>
+<h3 id="sec7">2.3 力矩模式限速控制 <code>C5</code></h3>
+<pre><code>Addr C5 &lt;符号&gt; &lt;斜率&gt; &lt;电流&gt; &lt;同步&gt; &lt;最大速度 0.1RPM&gt; 6B
+例: 01 C5 01 00 C8 02 58 00 0F A0 6B   → CCW, 200mA/S, 600mA, 上限 400.0RPM</code></pre>
+<ul><li>在力矩模式上加了<strong>转速上限</strong>：给恒定力矩但不许超过某转速。</li><li>什么时候用：卷绕/放线时"张力恒定 + 不许飞车"，或做柔性接触又怕失控。</li><li>为什么：纯力矩模式在空载时会一直加速；限速后既有恒定拉力又有安全边界，是"力控 + 不要命"折中。</li></ul>
+<h3 id="sec8">2.4 速度模式 <code>F6</code></h3>
+<pre><code>Addr F6 &lt;方向 00/01&gt; &lt;加速度 RPM/S&gt; &lt;速度 0.1RPM&gt; &lt;同步&gt; 6B</code></pre>
+<ul><li>加速度 0–65535 RPM/S；速度上限 <code>0x7530</code> = 30000 = <strong>3000.0RPM</strong>（X 固件机械极限；Emm 固件才到 6000RPM+）。</li><li><strong>本质</strong>：速度环闭环，只保证"转多快"，不保证"转到哪"。</li><li>什么时候用：转盘匀速旋转、搅拌、输送带、风扇、需要持续转动的场合。</li><li>为什么不能定位：速度积分误差会累积，几分钟后角度完全漂移；而且停下时没有"到点"概念。</li><li>关键细节：加速度填 0 等于<strong>直接阶跃到设定速度</strong>——负载稍大就丢步/过冲，实际使用应给一个合理的 RPM/S（例如 500–2000）。</li></ul>
+<h3 id="sec9">2.5 速度模式限电流控制 <code>C6</code></h3>
+<pre><code>Addr C6 &lt;符号&gt; &lt;加速度 RPM/S&gt; &lt;速度 0.1RPM&gt; &lt;同步&gt; &lt;最大电流 mA&gt; 6B
+例: 01 C6 01 03 E8 4E 20 00 07 D0 6B   → CCW, 1000RPM/S, 2000.0RPM, 限 2000mA</code></pre>
+<ul><li>速度 + 出力上限。什么时候用：轻载/易卡死的旋转机构，卡住时不会烧电机（电流被钳住）。</li><li>为什么：电流上限直接决定最大力矩，等于给"抓住机构"上了一道保险。</li></ul>
+<h3 id="sec10">2.6 直通限速位置模式 <code>FB</code></h3>
+<pre><code>Addr FB &lt;方向&gt; &lt;速度 0.1RPM&gt; &lt;位置角度 0.1° ×4B&gt; &lt;运动模式 00/01/02&gt; &lt;同步&gt; 6B</code></pre>
+<ul><li><strong>本质</strong>：位置闭环 + 一个速度上限，<strong>没有加减速规划</strong>。目标一变，电机就以设定的最高速度去追，起停是速度阶跃。</li><li>什么时候用：小步距、频繁小角度修正、对平滑度要求不高但要快（云台粗调、摆头、微调）。</li><li>为什么大行程别用：速度从 0 直接跳到 2000RPM，机械冲击大、容易丢步、噪声大、还会引起结构共振；长距离定位该用梯形。</li><li>位置字段手册标 0–FFFFFFFF（无符号）；<strong>负角度按 4 字节补码写</strong>（与 FC 的有符号 int32 编码完全相同，手册 5.3.8/5.3.10 只是没标注"有符号"，负值建议实测确认一次）。</li></ul>
+<h3 id="sec11">2.7 直通限速位置模式限电流控制 <code>CB</code></h3>
+<pre><code>Addr CB &lt;方向&gt; &lt;速度&gt; &lt;位置 ×4B&gt; &lt;运动模式&gt; &lt;同步&gt; &lt;最大电流 mA&gt; 6B
+例: 01 CB 01 4E 20 00 00 8C A0 00 00 07 D0 6B → CCW, 2000.0RPM, 相对 3600.0°, 限 2000mA</code></pre>
+<ul><li>直通位置 + 电流上限。什么时候用：会撞到东西的小角度动作（摆臂限位前、探头贴合）。</li><li>为什么：手册 3.1 明确——设了最大电流和最大转速后，<strong>即使发生丢步补偿也不会超过设定值</strong>，这是 X 固件力位混合的核心承诺。</li></ul>
+<h3 id="sec12">2.8 梯形曲线加减速位置模式 <code>FD</code>（X 固件的"标准答案"）</h3>
+<pre><code>Addr FD &lt;方向&gt; &lt;加速加速度 RPM/S&gt; &lt;减速加速度 RPM/S&gt; &lt;最大速度 0.1RPM&gt; &lt;位置 ×4B&gt; &lt;运动模式&gt; &lt;同步&gt; 6B
+例: 01 FD 01 03 E8 03 E8 4E 20 00 00 8C A0 00 00 6B
+    （本例按 5.3.10 字段表构造；手册 5.3.10 本身没给示例，字段范围见 5.3.11 表）</code></pre>
+<ul><li>结构：匀加速 → 匀速 → 匀减速（梯形速度曲线），加/减加速度可<strong>分别</strong>设定。</li><li>什么时候用：<strong>任何需要"转到一个指定角度"且行程不小、负载不轻的场合</strong>——机械臂关节、大行程丝杆滑台、云台大角度重定位、镜头/转台定位。</li><li>为什么是首选：</li><ol><li>只有位置模式直接闭环到"角度"，而不是靠积分；</li><li>有加减速规划，起停平滑，冲击小、不丢步、噪声低；</li><li>加/减加速度分开设，可以做"急起缓停"这类不对称曲线；</li><li>支持 5.1.3 的<strong>位置打断</strong>：跑动中再发新位置命令会平滑过渡到新目标（X42S/Y42 两固件都支持）。</li></ol><li>代价：16 字节一条，高频更新时总线占用高。</li></ul>
+<h3 id="sec13">2.9 梯形曲线加减速位置模式限电流控制 <code>CD</code> = 力位混合</h3>
+<pre><code>Addr CD &lt;方向&gt; &lt;加加速&gt; &lt;减加速&gt; &lt;最大速度&gt; &lt;位置 ×4B&gt; &lt;运动模式&gt; &lt;同步&gt; &lt;最大电流 mA&gt; 6B
+例: 01 CD 01 01 FF 01 FA 27 10 00 00 8C A0 00 00 07 D0 6B</code></pre>
+<ul><li>梯形 + 电流上限：<strong>位置、速度、力矩三重限制</strong>，这就是手册 3.1 说的力位混合。</li><li>什么时候用：大行程定位但怕撞坏/怕顶坏机构——机械臂末端、夹取、接触式测量、限位不硬的地方。</li><li>为什么值得多花 2 字节：位置环需要"丢步补偿"时会短时加大电流；限流后补偿也不会超出你允许的力矩，机构安全边界由你定。</li></ul>
+<h3 id="sec14">2.10 快速梯形曲线位置模式 <code>F1</code> + <code>FC</code>（X，需固件 ≥ V2.0.0）</h3>
+<pre><code>第一段（参数发一次）: Addr F1 &lt;加加速&gt; &lt;减加速&gt; &lt;最大速度&gt; &lt;运动模式&gt; &lt;同步&gt; &lt;最大电流&gt; 6B   ← 13B
+之后每次都只发:       Addr FC &lt;位置 0.1° 有符号 int32&gt; 6B                                  ← 7B
+例: 01 F1 03 E8 03 E8 4E 20 00 00 07 D0 6B   然后  01 FC 00 00 8C A0 6B
+    （按 5.3.14 字段表构造；手册该小节无示例，示例只在 5.3.13 Emm 版里）</code></pre>
+<ul><li><strong>本质</strong>：把"参数"和"位置"拆开，参数缓存一次，之后每条命令只 7 字节。</li><li>什么时候用：<strong>目标角度连续变化、刷新率要高</strong>的场合——二维云台、视觉跟踪、摇杆控制、轨迹插补。手册 P58 原文："适用于二维云台、快速更新位置、固定速度加速度参数等应用"。</li><li>为什么：比 CD 每条少 11 字节（总线时间省一半以上），在 500K CAN 或 115200 串口下能把刷新率提高一倍；同时保留梯形加减速和打断能力——云台既平滑又跟手。</li><li>前提：速度/加速度/电流参数固定。若每个动作都要改参数，就别用快速模式，直接用 CD。</li></ul>
+<h3 id="sec15">2.11 立即停止 <code>FE 98</code></h3>
+<pre><code>Addr FE 98 &lt;同步 00/01&gt; 6B</code></pre>
+<ul><li>急停（不是减速停）。什么时候用：失步、撞机、通讯超时兜底、上位机急停按钮。</li><li>为什么不能代替正常停车：急停是砍掉目标速度，负载惯量会让机构甩一下；正常停车应把位置命令改成当前位置。</li></ul>
+<h3 id="sec16">2.12 触发多机同步运动 <code>FF 66</code></h3>
+<pre><code>00 FF 66 6B        ← 广播地址 0</code></pre>
+<ul><li>让所有"同步标志 = 01"缓存了命令的电机<strong>同一时刻</strong>启动；没缓存的电机不动。</li><li>什么时候用：双轴/多轴必须同时动（云台 XY 联动、机械臂多关节插补、多工位同步）。</li><li>为什么：逐条发送有几十微秒到几毫秒的间隔，多轴会"先后动"，轨迹变成折线；同步标志 + FF 66 把启动时刻对齐到同一个报文。</li></ul>
+<hr>
+<h2 id="sec17">3. 三个"子开关"决定同一条命令的行为</h2>
+<p>选完模式还有三个字段，用错了行为完全不同：</p>
+<p><strong>① 运动模式（00/01/02）</strong> —— 位置类命令才有</p>
+<div class="tw"><table>
+<thead><tr><th>值</th><th>含义</th><th>什么时候用</th></tr></thead>
+<tbody>
+<tr><td>00</td><td>相对<strong>上一输入目标位置</strong>做相对运动</td><td>连续增量送进（+360° 再 +360°）</td></tr>
+<tr><td>01</td><td>相对<strong>坐标零点</strong>做绝对运动</td><td>有明确角度目标的场合（云台指向）</td></tr>
+<tr><td>02</td><td>相对<strong>当前实时位置</strong>做相对运动</td><td>"从这里再走 10°"，不怕中途被打断</td></tr>
+</tbody></table></div>
+<p>差别关键：模式 00 是相对"上一次的目标"，如果上一条没走到位就发下一条，误差会累积；模式 02 相对"实际现在在哪"，累积误差被吃掉。</p>
+<p><strong>② 同步标志（00/01）</strong></p>
+<ul><li><code>00</code> 立即执行；<code>01</code> 先缓存，等 <code>FF 66</code> 一起动。多轴同步必须用 01。</li></ul>
+<p><strong>③ 地址</strong></p>
+<ul><li>单机：<code>01</code>（出厂地址，1–255 可改）。</li><li>广播 <code>00</code>：总线上所有电机执行<strong>同一条</strong>命令（必须动作完全一样，且要注意只有地址 1 会回确认）。</li><li>多电机命令 <code>AA</code>：一次报文里打包多个地址的不同命令，适合同步但动作不同（格式见 <code>ZDT_X42S_X固件_CAN协议帧速查.md</code>）。</li></ul>
+<hr>
+<h2 id="sec18">4. 回零模式 00–05 怎么选</h2>
+<p>命令：<code>Addr 9A &lt;模式 00-05&gt; &lt;同步&gt; 6B</code>（例 <code>01 9A 02 00 6B</code> = 无限位碰撞回零）；返回 <code>12</code>/<code>9F</code> 表示已在零点或动作完成。</p>
+<div class="tw"><table>
+<thead><tr><th>模式</th><th>名称</th><th>原理</th><th>什么时候用</th><th>前提/代价</th></tr></thead>
+<tbody>
+<tr><td>00</td><td>单圈就近回零</td><td>往最近的零点方向回到单圈零点</td><td>上电角度范围 &lt; 1 圈的转台、指针</td><td>需先用 <code>93 88 01</code> 设零点</td></tr>
+<tr><td>01</td><td>单圈方向回零</td><td>按"回零方向"参数定向回零点</td><td>有方向约束（避免撞相邻机构）</td><td>同上</td></tr>
+<tr><td>02</td><td>无限位碰撞回零</td><td>一直转，撞到机械边界（转速↓ + 电流↑ + 持续超时）定为零点</td><td>丝杆滑台、无传感器的行程端点</td><td>需调"检测转速/电流/时间"，否则会提前误判</td></tr>
+<tr><td>03</td><td>限位开关回零</td><td>转到 En/Stp 引脚限位被触发</td><td>有硬限位的设备</td><td>需接线 + 端口复用设置</td></tr>
+<tr><td>04</td><td>回到绝对位置坐标零点</td><td>回到上电/清零时的坐标零点</td><td>反复上下电但位置由外部结构保证</td><td>未接掉电记录电池时零点会变</td></tr>
+<tr><td>05</td><td>回到上次掉电位置角度</td><td>回到掉电前角度</td><td>接电池/有掉电记录的场合</td><td>依赖掉电记录</td></tr>
+</tbody></table></div>
+<p>关键参数：回零速度（RPM）、回零超时（默认 10s，超时置失败标志，防止卡死）、上电自动回零、是否存储。 碰撞回零三条件：实时转速 &lt; 检测转速 <strong>且</strong> 实时相电流 &gt; 检测电流 <strong>且</strong> 持续 &gt; 检测时间——调参方法见手册 3.2.3（先位置模式跑起来读相电流，再把检测电流设高一些）。</p>
+<hr>
+<h2 id="sec19">5. 按场景直接查</h2>
+<div class="tw"><table>
+<thead><tr><th>你的需求</th><th>选什么</th><th>为什么</th></tr></thead>
+<tbody>
+<tr><td>云台 YAW/PITCH 指向某角度，要平滑、要跟手</td><td><strong>F1 + FC 快速梯形</strong>，两轴同步标志 01 + 广播 FF 66</td><td>梯形加减速保平滑、7 字节保刷新率、支持打断</td></tr>
+<tr><td>机械臂关节走到指定角度</td><td><strong>CD（梯形限流）</strong> 或 FD</td><td>大行程需加减速；怕撞就限流</td></tr>
+<tr><td>大行程滑台/丝杆定位</td><td>FD（± CD）</td><td>梯形曲线，起停无冲击</td></tr>
+<tr><td>小角度高频修正（摆头、微调）</td><td>FB / CB</td><td>无需规划，响应最快</td></tr>
+<tr><td>匀速转盘/输送/搅拌</td><td>F6（± C6）</td><td>只要转速</td></tr>
+<tr><td>恒张力收放线、压紧、夹爪</td><td>F5 / C5</td><td>只要力矩，限速保安全</td></tr>
+<tr><td>多轴同时启动</td><td>同步标志 01 + <code>00 FF 66 6B</code></td><td>启动时刻对齐</td></tr>
+<tr><td>多机动作不同但同步</td><td><code>AA</code> 多电机命令</td><td>一次报文打包</td></tr>
+<tr><td>多机动作完全相同</td><td>广播地址 00</td><td>一条命令全员执行</td></tr>
+<tr><td>3D 打印/写字机/雕刻机</td><td><strong>Emm 固件</strong> + 位置模式（可选狂暴模式）</td><td>Emm 高速位置跟随、专为这类机器优化</td></tr>
+<tr><td>上电自动运行（不接控制器）</td><td>5.7 上电自动运行命令（存速度参数）</td><td>参数存进电机，上电即转</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec20">6. 为什么"X 固件 + 位置模式"适合复杂机构（手册 1.3 原文依据）</h2>
+<div class="tw"><table>
+<thead><tr><th></th><th>Emm5.0 固件</th><th>X 固件</th></tr></thead>
+<tbody>
+<tr><td>闭环方式</td><td>电压模式力矩环 + 位置闭环（狂暴模式：力矩位置双闭环）</td><td><strong>力矩-速度-位置完整 FOC 三闭环</strong></td></tr>
+<tr><td>模式</td><td>速度模式、位置模式</td><td>速度、位置、<strong>力矩</strong>、<strong>力位混合</strong>、<strong>标准梯形曲线</strong></td></tr>
+<tr><td>优点</td><td>刚性强、动态响应快、电机适应性强、低速超静音、高速平稳（狂暴模式 3000RPM+ 位置误差接近 0）</td><td>支持力矩/力位混合、高速力矩比较大（24V 以上供电）、<strong>丢步补偿不会超速</strong>、梯形曲线平滑切换、<strong>全过程可设力矩电流</strong></td></tr>
+<tr><td>缺点</td><td>无力矩模式、不能限制最高转速</td><td>（定位更"重"，高频小动作不如直通轻快）</td></tr>
+<tr><td>推荐应用</td><td>3D 打印、写字机、雕刻机、小车比赛</td><td><strong>大负载结构、减速齿轮、机械臂、PLC 控制、运动控制复杂场景</strong></td></tr>
+</tbody></table></div>
+<p>一句话：<strong>Emm 是"高速跟随型"，X 是"可控力矩 + 可控轨迹型"</strong>。你的云台属于后者。</p>
+<hr>
+<h2 id="sec21">7. 常见坑（都是手册里明写或明确可推出来的）</h2>
+<ol><li><strong>速度上限两种写法</strong>：手册表格里同时出现 <code>0x7E30</code> 和 <code>0x7530</code>，但都注"0-30000 即 3000.0RPM"。<code>0x7530</code> = 30000 是对的，<code>0x7E30</code> = 32304 是<strong>手册笔误</strong>，按 7530 填。</li><li><strong>运动命令只有地址 1 会回确认</strong>：多机时别等地址 2/3 的"收到命令"回包。</li><li><strong>命令之间要延时几毫秒</strong>：否则粘包，后一条被丢（手册 3.5.2 原文）。</li><li><strong>位置到达窗口默认 0.8°</strong>：<code>|目标-实时| &lt; 窗口</code> 才算到位。做云台/视觉指向要把它改小（<code>01 D1 07 01 00 01 6B</code> = 0.1°；手册示例 <code>01 D1 07 01 00 08 6B</code> 即默认 0.8°，值缩小 10 倍存储），否则"以为到位其实差 0.8°"。</li><li><strong>不使能时轴可手拧</strong>：调试时忘了使能，会误判成"电机不响应"。</li><li><strong>加速度填 0</strong>：X 固件 = 无加减速（阶跃）；Emm 固件加速度是 <strong>00–FF 档位</strong>（每 <code>(256-acc)×50us</code> 变 1RPM，acc=0 也是直接启动），两种固件单位完全不同，别照抄。</li><li><strong>同一个功能码 <code>FD</code> 在两种固件里不是一回事</strong>：X 固件 5.3.10 = 16 字节（加/减加速度 RPM/S + 最大速度 + 位置角度 0.1° + 最大电流另加）；Emm 固件 5.3.12 = 13 字节（速度 RPM 0-0BB8 + 加速度 00-FF 档位 + <strong>脉冲数</strong> 4B）。Emm 的"位置"是脉冲（1.8°/16 细分 → 0.1125°/脉冲，3200 脉冲/圈），X 的是 0.1° 角度。换固件后命令长度和单位都要重算。</li><li><strong>位置到达返回/到位引脚</strong>：要 9F 主动上报或 Dir 引脚输出高电平，得先在驱动配置里设"控制命令应答"= Reached/Both、"脉冲端口复用"= ESI_RCO，出厂是关的。</li><li><strong>DMX512 时校验方式要改成 DMX512</strong>，波特率 250000、停止位 2，此时不能用普通命令格式。</li><li><strong>实时控制务必开心跳保护</strong>（3.8）：设定时间内没收到正确命令就急停，防止通讯断了电机还在跑。</li></ol>
+<hr>
+<h2 id="sec22">8. 配套命令（模式之外但常常一起用）</h2>
+<div class="tw"><table>
+<thead><tr><th>功能</th><th>命令</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>定时返回</td><td><code>Addr 11 18 &lt;信息码&gt; &lt;时间 ms 2B&gt; 6B</code></td><td>手册示例：<code>01 11 18 36 00 01 6B</code> = 每 1ms 报实时位置；<code>02 11 18 3A 00 0A 6B</code> = 每 10ms 报状态标志；<code>00 00</code> 停止（5.5.1）</td></tr>
+<tr><td>读实时位置</td><td><code>01 36 6B</code></td><td>返回 4 字节位置（0.1°）</td></tr>
+<tr><td>位置清零</td><td><code>01 0A 6D 6B</code></td><td>把当前角度设成 0，常用于模式 01 的坐标系</td></tr>
+<tr><td>设零点</td><td><code>01 93 88 01 6B</code></td><td>存单圈回零零点</td></tr>
+<tr><td>解除保护</td><td><code>01 0E 52 6B</code></td><td>堵转/过热/过流保护后复位</td></tr>
+<tr><td>读状态</td><td><code>5.5.15/5.5.16</code></td><td>判断到位、堵转、回零状态</td></tr>
+<tr><td>心跳保护</td><td>5.6.25</td><td>超时急停</td></tr>
+<tr><td>位置到达窗口</td><td>5.6.21</td><td>调到 0.1° 级别</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec23">9. 一页决策流程</h2>
+<pre><code>要&quot;转到某个角度&quot;吗？
+├─ 是 → 行程大/负载重/要平滑？
+│        ├─ 是 → 位置连续变化 &amp; 参数固定？ → 是: F1+FC  否: FD（怕撞再加电流上限 → CD）
+│        └─ 否 → FB（怕撞 → CB）
+└─ 否 → 要&quot;转速&quot;吗？
+         ├─ 是 → F6（要限出力 → C6）
+         └─ 否 → 要&quot;力矩/压力&quot;吗？ → F5（要限速 → C5）
+多轴要同时动？ → 每条命令同步标志=01，最后广播 00 FF 66 6B
+需要原点？ → 9A 选 00–05 模式，先 93 88 01 设零点
+失控风险？ → 开心跳保护 + 用限电流变体（C5/C6/CB/CD）</code></pre>
+<hr>
+<h2 id="sec24">10. 本文事实核对（可复核）</h2>
+<p>本文不是凭记忆写的，核对方式：用脚本把文档里出现的<strong>每一个十六进制帧</strong>和<strong>每条关键结论</strong>回查手册全文（<code>_can_manual.txt</code>，110 页，88,651 字符）。</p>
+<div class="tw"><table>
+<thead><tr><th>核对项</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>Markdown 结构（代码块配对、表格列数、标题层级）</td><td>26 个代码围栏全配对 / 7 个表格 0 行列数不一致 / 23 个标题无层级跳跃</td></tr>
+<tr><td>文档内十六进制帧示例</td><td>共 17 个：13 个在手册中逐字节命中（行 1679 / 1881 / 2443 / 2483 / 2705 / 2829 / 2963 / 3221 / 3457 / 4087 / 4719 / 4731 / 7243），4 个是按字段表构造/推算的示例（FD、F1、FC、<code>01 D1 07 01 00 01 6B</code>），已在原处逐一标注</td></tr>
+<tr><td>正文关键引用</td><td>适用于二维云台（行3583）、力位混合（8 处）、EmmTurbo（行1037）、丢步补偿（行689）、不能限制最高转速（行707）、ESI_RCO（7 处）、位置到达窗口（25 处）、碰撞回零三条件、DMX512（22 处）、心跳保护（13 处）均命中</td></tr>
+<tr><td>手册笔误 7E30/7530</td><td>表格字段范围写 <code>0000-7530</code>（行3367、3765），正文解释却写 <code>0000-7E30，即 0-30000</code>（行2827/2949/3199/3443/7911）；<code>7E30</code> 全文 9 处、<code>7530</code> 6 处，确认是同一处笔误的传播</td></tr>
+<tr><td>快速梯形固件要求</td><td>手册原文"（注：新增功能，使用该功能需要更新到 V2.0.0 以上固件）"出现在 5.3.13(Emm，行3585) 与 5.3.14(X，行3725)</td></tr>
+<tr><td>FD 字段与字节数</td><td>X 16 字节（行3281-3301 字节 1-16）、Emm 13 字节（行3477-3507 字节 1-13），已按此修正第 7 节第 7 条</td></tr>
+</tbody></table></div>
+<p>复核脚本：<code>_verify_doc.py</code>（结构 + 帧/引用比对）、<code>_verify_report.txt</code>（报告）。</p>
+</article>
+</div>
+</body>
+</html>

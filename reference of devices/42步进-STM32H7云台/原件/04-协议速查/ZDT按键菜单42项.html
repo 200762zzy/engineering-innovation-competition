@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZDT X42S 按键菜单（42 项）</title>
+<style>
+:root{--ink:#1a1f2b;--mut:#5b6472;--line:#e3e7ee;--bg:#f6f8fb;--blue:#1a56db;--amber:#b45309}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 22px 60px}
+h1{font-size:26px;margin:0 0 6px}
+h1 small{font-size:13px;color:var(--mut);font-weight:400;margin-left:8px}
+.sub{color:var(--mut);font-size:13.5px;margin:0 0 22px}
+h2{font-size:19px;margin:34px 0 12px;padding-left:10px;border-left:4px solid var(--blue)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
+th,td{border:1px solid var(--line);padding:7px 9px;vertical-align:top;text-align:left}
+th{background:#eef2f9;font-weight:600}
+td.n{color:var(--mut);width:36px;text-align:right}
+td.k{white-space:nowrap}
+code{background:#eef2f9;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:12.5px}
+ol,ul{margin:6px 0 6px 20px;padding:0}
+.note{border-left:3px solid var(--amber);background:#fff8e6;padding:8px 12px;border-radius:6px;font-size:13.5px;margin:10px 0}
+.key td:first-child{width:120px}
+</style></head><body><div class="wrap">
+<h1>ZDT X42S 按键菜单<small>手册 1.8 按键操作 + 1.10 参数设置菜单（42 项）</small></h1>
+<p class="sub">这块屏就是电机的“控制面板”：不用发 CAN 帧，用两个按键就能改地址、波特率、固件类型、电流、回零参数等全部设置。</p>
+
+<h2>1. 三个按键动作（1.8 原文要点）</h2>
+<div class="card"><ul>
+<li><b>Next</b>（角度界面）：切换显示内容 —— 角度 / 电流 / 电机相电阻电感等</li>
+<li><b>Enter</b>：进入参数设置菜单；菜单里 <b>Next 向下选</b>，<b>Enter 进入/确认</b></li>
+<li>在菜单/选项界面 <b>长按 Next 1 秒</b>：直接退回角度显示界面</li>
+<li><b>Next + Enter 同时按住再上电</b>，保持 5 秒：恢复出厂设置</li>
+<li>Lock 菜单设为 Enable 后：要 <b>长按 Enter 3 秒以上</b>才能进菜单（防误碰）</li>
+</ul></div>
+
+<h2>2. 42 项菜单一览</h2>
+<div class="card"><table>
+<tr><th>#</th><th>菜单</th><th>选项（默认值在说明里）</th><th>说明</th></tr>
+<tr><td class="n">1</td><td class="k"><code>Hide</code></td><td>Disable、Enable</td><td>修改为 Enable 后，电机开机时将不显示 LOGO 直接进入数据显示界面；</td></tr><tr><td class="n">2</td><td class="k"><code>Lock</code></td><td>Disable、Enable</td><td>默认为 Disable，短按一下 Enter 按键进入菜单，修改为 Enable 后， 需要长按 Enter 按键 3 秒以上才能进入参数设置菜单；</td></tr><tr><td class="n">3</td><td class="k"><code>Cal</code></td><td>Cal_MFL、Cal_NHS</td><td>校准编码器：测量电机参数，并对磁编码器进行线性化校准 Cal_MFL：无论哪个固件，首次校准完成后会高速旋转几圈测量电机磁链 Cal_NHS：当前如果是 Emm 固件，将不会测量电机磁链（不会高速旋转）</td></tr><tr><td class="n">4</td><td class="k"><code>MotType</code></td><td>0.9°、1.8°</td><td>驱动支持 0.9°和 1.8°两种步距角类型步进电机，默认 1.8°，参数 由电机厂家提供，一般都是 1.8 度，无需更改，更改后，要重新校准编码器；</td></tr><tr><td class="n">5</td><td class="k"><code>FWType</code></td><td>FW_X、FW_Emm</td><td>FW_X 为 X 固件，FW_Emm 为 Emm5.0 固件，默认为 FW_Emm；</td></tr><tr><td class="n">6</td><td class="k"><code>EmmTurbo</code></td><td>Disable、Enable</td><td>仅 Emm 固件有效，狂暴模式采用 FOC 力矩位置双闭环控制，高速力矩 增强，超快响应，超快位置跟随，专为 3D 打印机/雕刻机/贴片机/写字机等优化。 开启后，3000RPM+高速位置跟随误差接近 0.00err，可以改善 3D 打印机：1)圆 打印椭圆和直角打印圆角问题；2)解决长条形表面有轻微波浪纹问题；3)高速打 印力矩不足打印速度上不去的问题；4)位置跟随不足导致响应性不够的问题； 注意 1：用到狂暴模式，校准的时候选第一项：Cal_MFL，要测量电机磁链； 注意 2：狂暴模式不一定能适配所有的步进电机，请尽可能选用本店电机；</td></tr><tr><td class="n">7</td><td class="k"><code>CtrlMode</code></td><td>CR_OPEN、CR_VFOC</td><td>CR_OPEN 为开环模式，CR_VFOC 为 FOC 矢量闭环模式，默认为 CR_VFOC， 开环模式一般最高转速只有 200-400RPM，电流固定，电流在 Ma 菜单设置，闭环 模式最高转速可达 3000RPM+，电流自动调节，最大电流在 Ma_Limit 菜单设置， X 固件的最大转速在 Vm_Limit 菜单设置；</td></tr><tr><td class="n">8</td><td class="k"><code>P_Pul</code></td><td>PUL_OFF、PUL_ENA(默认)、ESI_RCO、pLR_ESI</td><td>设置脉冲端口(En、Stp、Dir 三个引脚)复用为何种功能： PUL_OFF：关闭脉冲端口，脉冲端口不起任何作用； PUL_ENA：使能脉冲端口，脉冲端口可以输入脉冲进行脉冲控制； ESI_RCO：复用为回零限位输入功能：将 En 引脚作为多圈限位开关回零 的限位开关输入引脚，将 Dir 引脚作为电机到位输出引脚（电机运动完到位后输 出高电平 3.3V，电机没到位时输出低电平 0V）； pLR_ESI：复用为左右限位功能：将 En 引脚和 Stp 引脚分别作为电机正 反转的限位(回零)开关，限制电机在这两个限位开关行程范围内进行运动，将 Dir 引脚作为电机到位输出引脚（电机运动完到位后输出高电平 3.3V）；</td></tr><tr><td class="n">9</td><td class="k"><code>P_Serial</code></td><td>RxTx_OFF、ESI_ALO、UART_FUN(默认)、CAN1_MAP</td><td>设置通讯端口(R/A/H、T/B/L 引脚)复用为何种功能： RxTx_OFF：关闭通讯端口，通讯端口不起任何作用； ESI_ALO ：复用为回零限位输入功能：将 R/A/H 引脚作为上电自动触发 多圈限位开关回零的限位开关输入引脚，以及上电后可以给 R/A/H 引脚输入低电 平(0V)可以复位堵转保护，将 T/B/L 端口复用为报警输出功能，发生堵转等异常 时输出低电平 0V，默认电机没堵转时输出高电平 3.3V； UART_FUN：将通讯端口复用为串口 TTL/RS232/RS485 通讯引脚； CAN1_MAP：将通讯端口复用为 CAN 通讯引脚； uLR_ESI：复用为左右限位功能：将 R/A/H 引脚和 T/B/L 引脚分别作为电 机正反转的限位(回零)开关，限制电机在这两个限位开关行程范围内进行运动；</td></tr><tr><td class="n">10</td><td class="k"><code>En</code></td><td>L、H、Hold(默认)</td><td>设置脉冲控制使能引脚的有效电平： L ：低电平有效，即控制 En 引脚低电平使能，高电平失能； H ：高电平有效，即控制 En 引脚高电平使能，低电平失能； Hold：一直有效，即控制 En 引脚不论是高电平还是低电平，电机一直使能；</td></tr><tr><td class="n">11</td><td class="k"><code>Dir</code></td><td>CW、CCW</td><td>设置脉冲控制方向引脚的有效电平，即电机旋转正方向的有效电平；</td></tr><tr><td class="n">12</td><td class="k"><code>MStep</code></td><td>1、2、4、8、16、32、64、128、256</td><td>默认 16 细分对应 3200 个脉冲电机旋转一圈，32 细分则对应 6400；</td></tr><tr><td class="n">13</td><td class="k"><code>MPlyer</code></td><td>Disable、Enable(默认)</td><td>内部插值到高细分运行，有效减少电机低速运动时的震动和噪音；</td></tr><tr><td class="n">14</td><td class="k"><code>AutoSDD</code></td><td>Disable、Enable</td><td>使能(Enable)该选项后，在 7 秒内无任何按键操作时，小屏幕会自动 关闭显示，可以按任意按键重新点亮屏幕。</td></tr><tr><td class="n">15</td><td class="k"><code>Ma</code></td><td>200、400、...、5000（单位：Ma）</td><td>设置开环模式电机工作的相电流。</td></tr><tr><td class="n">16</td><td class="k"><code>Ma_Limit</code></td><td>200、400、...、5000（单位：Ma）</td><td>设置 FOC 矢量闭环控制模式下电机的最大相电流。</td></tr><tr><td class="n">17</td><td class="k"><code>Vm_Limit</code></td><td>200、400、...、3000（单位：RPM，即转/每分钟）</td><td>设置 X 固件 FOC 矢量闭环控制模式下的最大转速，默认 3000RPM。</td></tr><tr><td class="n">18</td><td class="k"><code>Op_Limit</code></td><td>200、400、...、5000（单位：mV）</td><td>设置 Emm 固件闭环控制模式下的最大输出电压，默认是(4000 * 3)mV， 通过限制最大输出电压，可粗略的限制电机堵转的最大电流和运行的最高转速。</td></tr><tr><td class="n">19</td><td class="k"><code>UartBaud</code></td><td>9600、19200、25000、38400、57600、115200、256000、512000、921600</td><td>设置串口 TTL/RS232/RS485 通讯的波特率，默认是 115200；</td></tr><tr><td class="n">20</td><td class="k"><code>CAN_Baud</code></td><td>10000、20000、50000、83333、100000、125000、250000、500000、</td><td>设置 CAN 通讯的速率，默认是 500000，即 500KHz； 800000、1000000</td></tr><tr><td class="n">21</td><td class="k"><code>ID_Addr</code></td><td>1、2、...、32</td><td>设置电机地址，范围为 1-255，0 为广播地址，其他可上位机修改；</td></tr><tr><td class="n">22</td><td class="k"><code>Checksum</code></td><td>0x6B、XOR、CRC-8、Modbus、DMX512</td><td>默认为固定 0x6B 校验,即通讯指令中最后的字节都固定为 0x6B；XOR 和 CRC-8 校验计算方式见文末附录；Modbus 协议查看“Modbus-RTU 指令说明” 文档；DMX512 协议波特率为 250000，停止位为 2，通讯协议与 0x6B 相同，但需 要先持续发送完 512 个数据缓冲区后才能进行 0x6B 的通讯。</td></tr><tr><td class="n">23</td><td class="k"><code>Response</code></td><td>None、Receive(默认)、Reached、Both、Other</td><td>设置串口 TTL/RS232/RS485/CAN 通讯时，主机发送控制动作命令，从 机收到命令后，是否返回确认收到命令，以及是否返回到位命令或回零完成命令； None： 既不返回确认收到命令，也不返回到位命令或回零完成命令； Receive：只返回确认收到命令（默认值）； Reached：只返回到位命令或回零完成命令（地址 + FD/9A + 9F + 6B）； Both： 既返回确认收到命令，也返回到位命令和回零完成命令； Other： 只返回到位命令，其他控制动作命令返回确认收到命令； 注：Response 菜单针对的是控制动作命令，读取参数/修改参数命令不起作用</td></tr><tr><td class="n">24</td><td class="k"><code>S_Vel_IS</code></td><td>Disable(默认)、Enable</td><td>仅 Emm 固件有效，默认 Emm 固件通讯控制最低输入转速为 1RPM，使能 后，输入转速会缩小 10 倍，比如，发送 1RPM，但电机实际是 0.1RPM 转速运行；</td></tr><tr><td class="n">25</td><td class="k"><code>S_PosTDP</code></td><td>Disable(默认)、Enable</td><td>仅 X 固件有效，使能后，X 固件通讯控制位置模式的位置角度将放大 100 倍（精确到 0.01 度）发送，比如，发送 36000，但电机实际是运行 360.00°。</td></tr><tr><td class="n">26</td><td class="k"><code>Clog_Pro</code></td><td>Disable、Enable(默认)、AutoZero</td><td>电机发生堵转 LED 会点亮指示，如果使能(Enable)该选项后，电机发 生堵转时会自动关闭驱动器，保护电机，小屏幕将提示 Clogging Protect，此 时可以按两下 Enter 按键解除堵转保护，或者串口发送解除堵转命令进行解除； 如果 P_Serial 菜单设置为 ESI_ALM，则在触发了堵转保护后，T/B/L 端口将 输出低电平 0V，可以将 R/A/H 引脚短接 Gnd 解除堵转保护，无需重新上电； AutoZero：触发堵转保护后，不会关闭驱动器，而是会将当前的位置角度作 为 0 点位置重新使能电机，类似于完成了一次无限位碰撞回零的效果。 （堵转保护触发条件：电机实际转速 &lt; 设置的堵转检测转速阈值 + 电机实际相 电流 &gt; 设置的堵转检测相电流阈值 + 持续时间 &gt; 设置的堵转检测时间阈值）</td></tr><tr><td class="n">27</td><td class="k"><code>Clog_Rpm</code></td><td>2、4、...、30（单位：RPM，即转/每分钟）</td><td>堵转检测判定条件之一：电机实际转速 &lt; 堵转检测转速阈值。</td></tr><tr><td class="n">28</td><td class="k"><code>Clog_Ma</code></td><td>1800、3000、...、3600（单位：Ma）</td><td>堵转检测判定条件之二：电机实际相电流 &gt; 堵转检测相电流阈值。</td></tr><tr><td class="n">29</td><td class="k"><code>Clog_Ms</code></td><td>400、800、...、6000（单位：Ms）</td><td>堵转保护检测判定条件之三：持续时间 &gt; 堵转检测时间阈值。</td></tr><tr><td class="n">30</td><td class="k"><code>O_Set</code></td><td>Set O、Clear O、Exit</td><td>设置单圈就近/方向回零的零点位置。</td></tr><tr><td class="n">31</td><td class="k"><code>O_Mode</code></td><td>Nearest、Dir、Senless、EndStop、AbsZero</td><td>设置上电自动触发的回零模式，分别是单圈就近回零、单圈方向回零、 多圈无限位碰撞回零、多圈有限位开关回零、回到坐标原点(刚上电时的位置)。 原点回零操作说明请参考“3.2 原点回零”；</td></tr><tr><td class="n">32</td><td class="k"><code>O_Dir</code></td><td>CW、CCW</td><td>设置单圈方向回零、多圈无限位碰撞回零、多圈限位开关回零的回零 方向。</td></tr><tr><td class="n">33</td><td class="k"><code>O_Vel</code></td><td>30、60、...、300（单位：RPM）</td><td>设置回零的速度。</td></tr><tr><td class="n">34</td><td class="k"><code>O_Tmo_Ms</code></td><td>10000、20000、...、180000（单位：毫秒）</td><td>回零超过这个时间就自动中断并退出回零，并置位回零失败标志位。 （碰撞回零触发条件：电机实际转速 &lt; 设置的碰撞回零转速阈值 + 电机实际相 电流 &gt; 设置的碰撞回零相电流阈值 + 持续时间 &gt; 设置的碰撞回零时间阈值）</td></tr><tr><td class="n">35</td><td class="k"><code>O_SL_Rpm</code></td><td>30、60、...、300（单位：RPM）</td><td>碰撞回零检测判定条件之一：电机实际转速 &lt; 碰撞回零检测转速。</td></tr><tr><td class="n">36</td><td class="k"><code>O_SL_Ma</code></td><td>200、400、...、3000（单位：Ma）</td><td>碰撞回零检测判定条件之二：电机实际电流 &gt; 碰撞回零检测电流。</td></tr><tr><td class="n">37</td><td class="k"><code>O_SL_Ms</code></td><td>20、40、...、300（单位：毫秒）</td><td>碰撞回零检测判定条件之三：持续时间 &gt; 碰撞回零检测时间。</td></tr><tr><td class="n">38</td><td class="k"><code>O_SL_RP</code></td><td>BaseOnMa、2.0°、4.0°、...、50.0°（单位：度）</td><td>因为碰撞瞬间电流较大，所以碰撞完成后需要返回一定角度位置，防 止电机堵转。BaseOnMa 是基于电流检测返回，即返回到(电机实际电流 &lt; 碰撞 回零检测电流)的位置，其余为固定值，如 2.0°为碰撞完成后固定返回 2.0 度。</td></tr><tr><td class="n">39</td><td class="k"><code>O_POT_En</code></td><td>Disable、Enable</td><td>设置上电自动触发回零功能，结合“3.2 原点回零”章节操作。</td></tr><tr><td class="n">40</td><td class="k"><code>PRWindow</code></td><td>0.2°、0.4°、0.6°、0.8°(默认)、...、3.0°</td><td>当位置角度误差 = 目标位置 - 实时位置 &lt; 位置到达窗口(0.8°)， 认为电机已经到达设定的位置，将置位 Prf_TF(到位标志)，如果 Response 菜单 设置为 Reached/Both/Other，则到位后主动返回：地址 + 功能码 + 9F + 6B。 更详细说明参考“3.4.1 电机到位说明”小节。</td></tr><tr><td class="n">41</td><td class="k"><code>Restore</code></td><td>Yes、No</td><td>恢复出厂设置，点击 Yes 后蓝灯常亮恢复成功，此时需要断电重新上 电，重新空载校准编码器。</td></tr><tr><td class="n">42</td><td class="k"><code>Exit</code></td><td>无</td><td>退出菜单，返回到小屏幕数据显示界面。 第 2 章 接线方法</td></tr>
+</table></div>
+
+<h2>3. 上 CAN 必须核对的 7 项</h2>
+<div class="card"><table class="key">
+<tr><th>菜单</th><th>设成</th><th>为什么</th></tr>
+<tr><td><code>FWType</code></td><td><b>FW_X</b></td><td>选 X 固件；出厂默认是 FW_Emm，两者命令格式不同（力度模式只有 X 有）</td></tr><tr><td><code>CtrlMode</code></td><td><b>CR_VFOC</b></td><td>FOC 闭环；开环模式没有保持力矩</td></tr><tr><td><code>P_Serial</code></td><td><b>CAN1_MAP</b></td><td>通讯端口复用给 CAN；默认 UART_FUN，不改则 CAN 引脚不通</td></tr><tr><td><code>CAN_Baud</code></td><td><b>500000</b></td><td>与 hfdcan1 的 500kbps 对齐，两边必须一致</td></tr><tr><td><code>ID_Addr</code></td><td><b>1</b></td><td>CAN 帧 ID=(地址&lt;&lt;8)|包号，地址 1 → 0x0100</td></tr><tr><td><code>Checksum</code></td><td><b>0x6B</b></td><td>与代码里写死的 0x6B 一致；选 XOR/CRC 要改代码</td></tr><tr><td><code>Response</code></td><td><b>Receive</b></td><td>只回“收到”，够调试；想回到位改 Reached</td></tr>
+</table></div>
+
+<div class="note">最容易被忽略的一条：<b>FWType 出厂默认是 FW_Emm</b>。如果你之前说“我用 X 固件”只是指型号，先按键进 FWType 看是不是 FW_X —— 固件类型不对，同样一帧 FF/FD 的字节含义完全不同，CAN 收发都正常但电机不动。</div>
+
+<h2>4. 按键把手动切到“X 固件 + CAN”的路径</h2>
+<div class="card"><ol>
+<li>Enter 进菜单 → Next 找到 <code>FWType</code> → Enter → 选 <code>FW_X</code> → Enter 确认（长按 Next 3 秒也可切换）</li>
+<li>Next 找到 <code>P_Serial</code> → 选 <code>CAN1_MAP</code></li>
+<li>Next 找到 <code>CAN_Baud</code> → 选 <code>500000</code></li>
+<li>Next 找到 <code>ID_Addr</code> → 保持 <code>1</code>（两轴云台第二个电机改成 2）</li>
+<li>Next 找到 <code>Checksum</code> → <code>0x6B</code></li>
+<li>Next 找到 <code>Response</code> → <code>Receive</code></li>
+<li>长按 Next 1 秒退出菜单（改完立即生效，掉电保持）</li>
+</ol></div>
+<p class="sub">依据：ZDT_X42S 第二代闭环步进电机用户手册 V1.0.5（2026-05-27）1.8 按键操作说明 P12、1.10 参数设置菜单介绍 P14–P22。</p>
+</div></body></html>

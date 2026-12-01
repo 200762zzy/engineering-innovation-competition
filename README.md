@@ -44,6 +44,7 @@
 │  ├─ guides/                   # 赛项解读与办赛指南
 │  └─ provincial/jiangxi/       # 江西省赛材料
 ├─ research/                    # 规则精读与赛项要求摘要
+├─ reference of devices/        # 器件与整机参考仓库（原件/总结件 两分）
 ├─ cad/                         # 尺寸检具、场地模板、物料模型（大文件不入库）
 ├─ news/                        # 每周自动抓取的赛事消息归档
 ├─ state/                       # 抓取去重状态（必须入库）
