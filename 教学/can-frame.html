@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAN 总线数据帧动画 · 工创赛智能搬运</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#182028; --line:#2a3642; --txt:#dbe6f0; --dim:#7f93a6;
+    --canh:#ff5f56; --canl:#27c93f; --frame:#3aa2ff; --reply:#ffb020;
+    --ok:#27c93f; --bad:#ff5f56; --hi:#ffd166;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  header{padding:16px 22px;border-bottom:1px solid var(--line);display:flex;
+         align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:600}
+  header .sub{color:var(--dim);font-size:12.5px}
+  .wrap{display:grid;grid-template-columns:1fr 330px;gap:14px;padding:14px}
+  @media(max-width:1000px){.wrap{grid-template-columns:1fr}}
+  .stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+         padding:10px;position:relative}
+  canvas{width:100%;display:block;border-radius:6px}
+  .ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  button{background:#22303c;color:var(--txt);border:1px solid var(--line);
+         border-radius:7px;padding:7px 13px;font-size:13px;cursor:pointer;
+         font-family:inherit;transition:.15s}
+  button:hover{background:#2c3d4d;border-color:#3d5163}
+  button.on{background:#1d4e7a;border-color:#3aa2ff;color:#fff}
+  select,input[type=range]{background:#22303c;color:var(--txt);border:1px solid var(--line);
+         border-radius:7px;padding:6px 8px;font-family:inherit;font-size:13px}
+  .side{display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .card h2{font-size:12.5px;margin:0 0 9px;color:var(--dim);font-weight:600;
+           letter-spacing:.06em;text-transform:uppercase}
+  #hex{font-family:Consolas,monospace;font-size:12.5px;line-height:2}
+  #hex .row{display:flex;gap:6px;align-items:center}
+  #hex .tag{color:var(--dim);width:62px;flex:none}
+  #hex .b{background:#22303c;border-radius:4px;padding:1px 6px;border:1px solid transparent}
+  #hex .b.hi{border-color:var(--hi);color:var(--hi)}
+  #hex .b.chk{background:#3a2a1a;color:#ffb020}
+  #log{font-size:12px;line-height:1.75;max-height:250px;overflow:auto;
+       font-family:Consolas,monospace}
+  #log div{padding:2px 0;border-bottom:1px dashed #212b35}
+  #log .t{color:var(--dim)}
+  #log .ok{color:var(--ok)} #log .bad{color:var(--bad)} #log .info{color:#8fc4ef}
+  #note{font-size:12.5px;color:var(--dim);line-height:1.8}
+  #note b{color:var(--txt)}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--dim);margin-top:8px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>CAN 总线数据帧动画</h1>
+  <span class="sub">张大头 ZDT X42S · 扩展帧 · 地址在 ID 里 · 校验 0x6B —— 对应 <code>reference of devices/42步进-STM32H7云台/总结件</code></span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="ctrl">
+      <button data-scene="enable" class="on">① 单机使能</button>
+      <button data-scene="broadcast">② 广播同步</button>
+      <button data-scene="split">③ 长命令拆包</button>
+      <button data-scene="arbitration">④ 总线仲裁</button>
+      <button data-scene="timeout">⑤ 无应答超时</button>
+      <button id="replay">↻ 重播</button>
+      <label class="legend" style="margin-left:auto;gap:8px">
+        <input type="range" id="speed" min="0.3" max="2.5" step="0.1" value="1" style="width:110px">
+        <span id="speedTxt" style="color:var(--dim)">1.0×</span>
+      </label>
+    </div>
+
+    <canvas id="cv"></canvas>
+
+    <div class="legend">
+      <span><i style="background:var(--canh)"></i>CAN_H</span>
+      <span><i style="background:var(--canl)"></i>CAN_L</span>
+      <span><i style="background:var(--frame)"></i>主控发出</span>
+      <span><i style="background:var(--reply)"></i>电机应答</span>
+      <span><i style="background:#556"></i>120Ω 终端电阻</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>当前帧</h2>
+      <div id="hex"></div>
+    </div>
+    <div class="card">
+      <h2>事件日志</h2>
+      <div id="log"></div>
+    </div>
+    <div class="card">
+      <h2>要点</h2>
+      <div id="note"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ─────────────── 基础设施 ─────────────── */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const logEl = document.getElementById('log');
+const hexEl = document.getElementById('hex');
+const noteEl = document.getElementById('note');
+
+let W = 900, H = 430, DPR = 1;
+
+function resize(){
+  const rect = cv.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(680, rect.width);
+  H = 430;
+  cv.width = W * DPR; cv.height = H * DPR;
+  cv.style.height = H + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  layout();
+}
+
+const BUS_Y = 210;          // CAN_H 主线路
+const GAP = 13;             // H/L 间距
+const MASTER_X = 74;
+const NODE_X = [];          // 四个电机横向位置
+
+function layout(){
+  NODE_X.length = 0;
+  const start = W - 470;
+  for (let i=0;i<4;i++) NODE_X.push(start + i*118);
+}
+
+/* ─────────────── 状态 ─────────────── */
+let t = 0;                  // 场景内经过秒数
+let speed = 1;
+let scene = 'enable';
+let frames = [];            // 在飞行中的帧
+let nodes = [];             // 电机节点
+let events = [];            // 时间线事件 {at, fn, done}
+let flash = {};             // 节点闪烁
+let hexState = null;        // 当前高亮字段
+let arb = null;             // 仲裁可视化状态
+
+function resetState(){
+  t = 0; frames = []; events = []; flash = {}; arb = null;
+  hexState = null;
+  nodes = [1,2,3,4].map((addr,i)=>({
+    addr, x:0, y:0, alive:true, on:false, glow:0, label:'电机'+addr
+  }));
+  logEl.innerHTML = '';
+  hexEl.innerHTML = '';
+  noteEl.innerHTML = '';
+}
+
+function log(msg, cls){
+  const d = document.createElement('div');
+  const ts = t.toFixed(2).padStart(5,'0');
+  d.innerHTML = '<span class="t">'+ts+'s</span> <span class="'+(cls||'')+'">'+msg+'</span>';
+  logEl.appendChild(d);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function note(html){ noteEl.innerHTML = html; }
+
+/* ─────────────── 帧与绘制 ─────────────── */
+const BYTE_W = 20;
+
+function makeFrame(o){
+  return {
+    x: o.x, y: o.y, dir: o.dir || 1, speed: o.speed || 190,
+    id: o.id, dlc: o.dlc, data: o.data, kind: o.kind || 'tx',
+    target: o.target || null, arrived: false, onArrive: o.onArrive || null,
+    label: o.label || ''
+  };
+}
+
+function frameWidth(f){
+  return Math.max(74, 46 + f.dlc * BYTE_W * 0.62);
+}
+
+function drawBus(){
+  // 主线
+  ctx.strokeStyle = '#ff5f56'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(20, BUS_Y); ctx.lineTo(W-20, BUS_Y); ctx.stroke();
+  ctx.strokeStyle = '#27c93f';
+  ctx.beginPath(); ctx.moveTo(20, BUS_Y+GAP); ctx.lineTo(W-20, BUS_Y+GAP); ctx.stroke();
+
+  // 终端电阻
+  drawResistor(20, BUS_Y, BUS_Y+GAP);
+  drawResistor(W-20, BUS_Y, BUS_Y+GAP);
+
+  // 标签
+  ctx.font = '11px Consolas,monospace';
+  ctx.fillStyle = '#ff5f56'; ctx.textAlign='left';
+  ctx.fillText('CAN_H', 24, BUS_Y-6);
+  ctx.fillStyle = '#27c93f';
+  ctx.fillText('CAN_L', 24, BUS_Y+GAP+14);
+}
+
+function drawResistor(x, y1, y2){
+  ctx.save();
+  ctx.strokeStyle = '#556'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+  ctx.strokeRect(x-5, y1+2, 10, y2-y1-4);
+  ctx.restore();
+}
+
+function drawMaster(){
+  const x = MASTER_X, y = BUS_Y + GAP/2;
+  ctx.save();
+  ctx.fillStyle = '#20303f'; ctx.strokeStyle = '#3aa2ff'; ctx.lineWidth = 1.6;
+  roundRect(x-46, y-44, 92, 88, 9); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#dbe6f0'; ctx.font = 'bold 12px "Microsoft YaHei"'; ctx.textAlign='center';
+  ctx.fillText('STM32H7', x, y-8);
+  ctx.font = '10.5px Consolas,monospace'; ctx.fillStyle='#8fc4ef';
+  ctx.fillText('FDCAN1', x, y+9);
+  ctx.fillStyle='#7f93a6'; ctx.font='10px Consolas';
+  ctx.fillText('500 kbps', x, y+26);
+  ctx.restore();
+  // 支线
+  ctx.strokeStyle = '#3aa2ff'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(x, y+44); ctx.lineTo(x, BUS_Y+GAP/2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, BUS_Y); ctx.lineTo(x, BUS_Y+GAP); ctx.stroke();
+}
+
+function drawNodes(){
+  nodes.forEach((n, i)=>{
+    const x = NODE_X[i], y = BUS_Y + GAP/2;
+    n.x = x; n.y = y;
+    const onGlow = n.glow > 0 ? n.glow : 0;
+
+    // 支线
+    ctx.strokeStyle = n.alive ? '#2c3d4d' : '#40252a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x, y-26); ctx.lineTo(x, BUS_Y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, BUS_Y); ctx.lineTo(x, BUS_Y+GAP); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, BUS_Y+GAP); ctx.lineTo(x, y+26); ctx.stroke();
+
+    // 节点体
+    ctx.save();
+    const col = n.alive ? (n.on ? '#27c93f' : '#3d5163') : '#ff5f56';
+    ctx.fillStyle = n.alive ? '#1d2833' : '#2a1a1d';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.6;
+    roundRect(x-30, y-26, 60, 52, 8); ctx.fill(); ctx.stroke();
+
+    if (onGlow > 0){
+      ctx.shadowColor = col; ctx.shadowBlur = 18*onGlow;
+      ctx.strokeStyle = col; ctx.lineWidth = 2;
+      roundRect(x-30, y-26, 60, 52, 8); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.textAlign='center';
+    ctx.fillStyle = n.alive ? '#dbe6f0' : '#a86';
+    ctx.font = 'bold 11px Consolas';
+    ctx.fillText('0x' + n.addr.toString(16).padStart(2,'0') + '00', x, y-4);
+    ctx.font = '10px "Microsoft YaHei"';
+    ctx.fillStyle = n.alive ? '#7f93a6' : '#a86';
+    ctx.fillText(n.alive ? ('地址 ' + n.addr) : '离线', x, y+12);
+    ctx.restore();
+  });
+}
+
+function drawFrame(f){
+  const w = frameWidth(f);
+  const y0 = f.y;
+  const isTx = f.kind === 'tx';
+  const col = isTx ? '#3aa2ff' : '#ffb020';
+  const bg  = isTx ? 'rgba(58,162,255,.16)' : 'rgba(255,176,32,.16)';
+
+  ctx.save();
+  ctx.fillStyle = bg; ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+  roundRect(f.x - w/2, y0-20, w, 40, 8); ctx.fill(); ctx.stroke();
+
+  // ID
+  ctx.fillStyle = col; ctx.font = 'bold 11px Consolas'; ctx.textAlign='left';
+  ctx.fillText('ID 0x' + f.id.toString(16).toUpperCase().padStart(4,'0'), f.x - w/2 + 8, y0-5);
+  ctx.fillStyle = '#dbe6f0';
+  ctx.font = '10px Consolas';
+  ctx.fillText('DLC ' + f.dlc, f.x - w/2 + 8, y0+11);
+
+  // 数据字节
+  const bx = f.x - w/2 + 8;
+  ctx.font = '9.5px Consolas';
+  for (let i=0;i<f.dlc;i++){
+    const xx = bx + 44 + i*(BYTE_W*0.62);
+    ctx.fillStyle = (i === f.dlc-1) ? '#ffb020' : '#9fb3c8';
+    ctx.fillText(f.data[i], xx, y0+11);
+  }
+  if (f.label){
+    ctx.fillStyle = col; ctx.font='9.5px "Microsoft YaHei"'; ctx.textAlign='center';
+    ctx.fillText(f.label, f.x, y0-27);
+  }
+  ctx.restore();
+}
+
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+/* ─────────────── 主循环 ─────────────── */
+let last = performance.now();
+
+function loop(now){
+  const dtRaw = Math.min((now - last)/1000, 0.05);
+  last = now;
+  const dt = dtRaw * speed;
+  t += dt;
+
+  // 事件
+  events = events.filter(e=>{
+    if (!e.done && t >= e.at){ e.done = true; e.fn(); return false; }
+    return !e.done;
+  });
+
+  // 帧运动
+  frames.forEach(f=>{
+    if (f.arrived) return;
+    f.x += f.dir * f.speed * dt;
+    if (f.dir > 0 && f.x >= f.target){ f.x = f.target; f.arrived = true; if (f.onArrive) f.onArrive(f); }
+    if (f.dir < 0 && f.x <= f.target){ f.x = f.target; f.arrived = true; if (f.onArrive) f.onArrive(f); }
+  });
+  frames = frames.filter(f => !(f.arrived && f.dead));
+
+  // 辉光衰减
+  nodes.forEach(n=>{ if (n.glow > 0) n.glow = Math.max(0, n.glow - dt*2.2); });
+  Object.keys(flash).forEach(k=>{ flash[k] -= dt; if (flash[k] <= 0) delete flash[k]; });
+
+  render();
+  requestAnimationFrame(loop);
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+
+  // 标题
+  ctx.textAlign='left';
+  ctx.fillStyle = '#5c7085'; ctx.font='11px "Microsoft YaHei"';
+  ctx.fillText(sceneTitle(), 16, 20);
+
+  drawBus();
+  drawMaster();
+  drawNodes();
+
+  // 仲裁可视化
+  if (arb && arb.show){
+    drawArbitration();
+  }
+
+  frames.forEach(drawFrame);
+}
+
+function sceneTitle(){
+  return {
+    enable:'① 单机使能：ID 里的地址决定谁响应',
+    broadcast:'② 广播（地址 0）：总线上所有电机同时执行',
+    split:'③ 长命令拆包：每 7 字节一包，功能码重复',
+    arbitration:'④ 总线仲裁：ID 小者胜出，输家自动重发',
+    timeout:'⑤ 无应答超时：帧发出去了 ≠ 电机收到了'
+  }[scene];
+}
+
+function drawArbitration(){
+  const y = 96;
+  ctx.save();
+  ctx.fillStyle='rgba(255,209,102,.08)'; ctx.strokeStyle='#ffd166'; ctx.lineWidth=1.2;
+  roundRect(120, y-26, W-260, 60, 8); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle='#ffd166'; ctx.font='11px "Microsoft YaHei"'; ctx.textAlign='left';
+  ctx.fillText('逐位比较：显性 0 胜隐性 1', 134, y-8);
+
+  const a = arb.a, b = arb.b;
+  const cur = Math.min(arb.bit, 28);
+  ctx.font='12px Consolas';
+  for (let i=0;i<29;i++){
+    const x = 140 + i*Math.min(22, (W-300)/29);
+    const ba = (a >> (28-i)) & 1;
+    const bb = (b >> (28-i)) & 1;
+    const lost = bb === 1 && ba === 0;
+    ctx.fillStyle = i <= cur ? (lost ? '#ff5f56' : (ba ? '#8fc4ef' : '#3aa2ff')) : '#2c3d4d';
+    ctx.fillText(ba, x, y+14);
+    ctx.fillStyle = i <= cur ? (lost ? '#ff5f56' : (bb ? '#ffb020' : '#7f93a6')) : '#212b35';
+    ctx.fillText(bb, x, y+32);
+  }
+  ctx.fillStyle='#7f93a6'; ctx.font='10px Consolas'; ctx.textAlign='left';
+  ctx.fillText('节点A 0x'+a.toString(16).toUpperCase(), 134, y+52);
+  ctx.fillStyle='#ffb020';
+  ctx.fillText('节点B 0x'+b.toString(16).toUpperCase()+(arb.bLost?' ← 退出并重发':'') , 300, y+52);
+  ctx.restore();
+}
+
+/* ─────────────── 十六进制面板 ─────────────── */
+function showHex(f, hiIdx){
+  if (!f){ hexEl.innerHTML=''; return; }
+  const idHeader = '0x' + f.id.toString(16).toUpperCase().padStart(4,'0');
+  const addr = (f.id >> 8) & 0xFF;
+  const pkt  = f.id & 0xFF;
+  let html = '';
+  html += '<div class="row"><span class="tag">扩展 ID</span><span class="b hi">'+idHeader+'</span></div>';
+  html += '<div class="row"><span class="tag"></span><span style="color:#7f93a6;font-size:11.5px">地址 '+
+          (addr===0?'0（广播）':addr) + ' · 包序号 ' + pkt + '</span></div>';
+  html += '<div class="row"><span class="tag">DLC</span><span class="b">'+f.dlc+' 字节</span></div>';
+  html += '<div class="row"><span class="tag">数据</span><span style="display:flex;gap:4px;flex-wrap:wrap">';
+  f.data.forEach((b,i)=>{
+    const isChk = (i === f.dlc-1);
+    const cls = 'b' + (isChk ? ' chk' : '') + (hiIdx === i ? ' hi' : '');
+    html += '<span class="'+cls+'">'+b+'</span>';
+  });
+  html += '</span></div>';
+  if (f.note){
+    html += '<div style="color:#7f93a6;font-size:11.5px;margin-top:6px;line-height:1.7">'+f.note+'</div>';
+  }
+  hexEl.innerHTML = html;
+}
+
+/* ─────────────── 场景定义 ─────────────── */
+function spawnTx(opts){
+  const f = makeFrame(Object.assign({x: MASTER_X, y: BUS_Y-GAP*1.6, dir:1}, opts));
+  frames.push(f);
+  showHex(f);
+  return f;
+}
+
+function spawnReply(opts){
+  const f = makeFrame(Object.assign({dir:-1, y: BUS_Y+GAP*2.6, kind:'reply'}, opts));
+  frames.push(f);
+  return f;
+}
+
+const scenes = {};
+
+/* ① 单机使能 */
+scenes.enable = function(){
+  note('<b>一帧使能 = 5 个字节</b><br>' +
+       '<code>F3 AB 01 00 6B</code><br>' +
+       'ID = 地址 1 &lt;&lt; 8 = <code>0x0100</code>。地址不在数据里，只在 ID 里——' +
+       '所以总线上其它电机看到 ID 不是自己，直接忽略。');
+  log('主控：准备发使能帧给地址 1','info');
+
+  events.push({at:0.5, fn(){
+    const f = spawnTx({
+      id: 0x0100, dlc: 5, data:['F3','AB','01','00','6B'],
+      target: NODE_X[0], label:'使能 地址1',
+      note:'F3 功能码 · AB 辅助码 · 01 使能 · 00 立即执行 · 6B 校验'
+    });
+    log('发出 ID 0x0100  DLC=5  F3 AB 01 00 6B','info');
+    f.onArrive = ()=>{
+      nodes[0].on = true; nodes[0].glow = 1;
+      log('电机 1 收到（ID 匹配）→ 使能，轴锁死','ok');
+      const r = spawnReply({
+        x: NODE_X[0], id: 0x0100, dlc: 3, data:['F3','02','6B'],
+        target: MASTER_X + 52, label:'应答 02=正确',
+        note:'返回 3 字节：功能码 F3 · 状态 02（命令正确）· 校验 6B'
+      });
+      r.onArrive = ()=>{ log('主控收到应答 02 → 命令执行成功','ok'); r.dead = true; };
+    };
+  }});
+
+  events.push({at:1.0, fn(){
+    log('电机 2/3/4 看到 ID 0x0100 ≠ 自己的地址 → 不响应','');
+  }});
+};
+
+/* ② 广播 */
+scenes.broadcast = function(){
+  note('<b>地址 0 = 广播</b>，ID 变成 <code>0x0000</code>。<br>' +
+       '所有电机都会执行同一条命令——四轮车用它做「同时起步」或者「一起急停」。<br>' +
+       '<code>FF 66 6B</code> = 触发多机同步。');
+  log('主控：广播触发同步','info');
+
+  events.push({at:0.4, fn(){
+    spawnTx({
+      id: 0x0000, dlc: 3, data:['FF','66','6B'],
+      target: NODE_X[3] + 30, label:'广播 FF 66',
+      note:'FF 触发同步 · 66 辅助码 · 6B 校验'
+    });
+    log('发出 ID 0x0000（广播）  FF 66 6B','info');
+  }});
+
+  NODE_X.forEach((x,i)=>{
+    events.push({at: 0.9 + i*0.28, fn(){
+      if (!nodes[i].alive) return;
+      nodes[i].on = true; nodes[i].glow = 1;
+      log('电机 ' + (i+1) + ' 收到广播 → 同时启动','ok');
+      const r = spawnReply({
+        x: x, id: 0x0000 | 0, dlc: 3, data:['FF','02','6B'],
+        target: MASTER_X + 52, label:'', speed: 240
+      });
+      r.onArrive = ()=>{ r.dead = true; };
+    }});
+  });
+
+  events.push({at:2.4, fn(){
+    log('四台在同一时刻开始运动——这就是「同步」','ok');
+  }});
+};
+
+/* ③ 拆包 */
+scenes.split = function(){
+  note('<b>超过 7 字节必须拆包</b><br>' +
+       '去掉地址后每 7 字节一包，<b>每包前面重复一次功能码</b>，包序号写进 ID 低字节，' +
+       '校验码只在最后一包出现。');
+  log('主控：发一条 16 字节的长命令（梯形位置）','info');
+
+  const packets = [
+    {id:0x0100, data:['CD','01','01','FF','01','FA','27','10']},
+    {id:0x0101, data:['CD','00','00','8C','A0','00','00','07']},
+    {id:0x0102, data:['CD','D0','6B']}
+  ];
+
+  packets.forEach((p, i)=>{
+    events.push({at: 0.5 + i*0.85, fn(){
+      spawnTx({
+        id: p.id, dlc: p.data.length, data: p.data,
+        target: NODE_X[0], label:'包 ' + i + ' / 2',
+        note: 'ID 低字节 = 包序号 ' + i + '；数据首字节重复功能码 CD'
+      });
+      log('拆包 ' + i + '：ID 0x' + p.id.toString(16).toUpperCase() +
+          '  ' + p.data.join(' '), 'info');
+    }});
+  });
+
+  events.push({at:3.4, fn(){
+    nodes[0].glow = 1; nodes[0].on = true;
+    log('电机 1 收齐 3 包 → 拼回完整命令 → 执行','ok');
+  }});
+};
+
+/* ④ 仲裁 */
+scenes.arbitration = function(){
+  note('<b>两个节点同时开口怎么办？</b><br>' +
+       'CAN 靠 ID 逐位比较：<b>显性位（0）压过隐性位（1）</b>。' +
+       'ID 数值小的优先，输的那个立刻退出并在稍后自动重发——数据不会丢。');
+  log('节点 A（ID 0x0100）与节点 B（ID 0x0200）同时开始发送','info');
+
+  arb = {a:0x0100, b:0x0200, bit:-1, show:true, bLost:false};
+  for (let i=0;i<29;i++){
+    events.push({at: 0.4 + i*0.045, fn(){
+      arb.bit = i;
+      const ba = (arb.a >> (28-i)) & 1;
+      const bb = (arb.b >> (28-i)) & 1;
+      if (!arb.bLost && bb === 1 && ba === 0){
+        arb.bLost = true;
+        log('第 ' + (i+1) + ' 位：A 发 0（显性），B 发 1（隐性）→ B 退出','bad');
+      }
+    }});
+  }
+
+  events.push({at:2.4, fn(){
+    const f = spawnTx({
+      id: 0x0100, dlc: 8, data:['F6','00','03','E8','13','88','00','6B'],
+      target: NODE_X[0], label:'A 独占总线',
+      note:'ID 0x0100 更小 → 仲裁胜出，继续发完这一帧'
+    });
+    log('节点 A 继续发送，帧完整送达','ok');
+    f.onArrive = ()=>{ nodes[0].glow = 1; };
+  }});
+
+  events.push({at:3.2, fn(){
+    log('节点 B 等到总线空闲后自动重发（无需人工干预）','info');
+  }});
+};
+
+/* ⑤ 超时 */
+scenes.timeout = function(){
+  note('<b>发出去 ≠ 收到了。</b><br>' +
+       '主控发完帧，硬件只保证「上了总线」，不保证「有人应答」。<br>' +
+       '读 <code>TXBRP</code> 寄存器：对应位归零才算真发出；再看有没有应答帧。');
+  nodes[2].alive = false;   // 电机 3 离线
+
+  log('电机 3 上电失败 / CAN 线松了（节点变红）','bad');
+  log('主控：仍按流程发命令给地址 3','info');
+
+  events.push({at:0.8, fn(){
+    const f = spawnTx({
+      id: 0x0300, dlc: 5, data:['F3','AB','01','00','6B'],
+      target: NODE_X[2], label:'发给地址 3',
+      note:'ID 0x0300 正常发出，但没人应答'
+    });
+    log('发出 ID 0x0300  F3 AB 01 00 6B','info');
+    f.onArrive = ()=>{
+      log('帧已上线，但电机 3 没有任何返回','bad');
+    };
+  }});
+
+  events.push({at:2.6, fn(){
+    log('超时！排查顺序：接线 → 终端电阻 → 波特率 → 地址 → 电机是否上电','bad');
+    note('<b>经验法则</b><br>协议问题会返回错误码（<code>E2</code> / <code>EE</code>）；' +
+         '<b>完全没有返回 = 物理层问题</b>，别在代码里找。');
+  }});
+};
+
+/* ─────────────── 控制 ─────────────── */
+function play(name){
+  scene = name;
+  resetState();
+  if (scenes[name]) scenes[name]();
+  document.querySelectorAll('[data-scene]').forEach(b=>{
+    b.classList.toggle('on', b.dataset.scene === name);
+  });
+}
+
+document.querySelectorAll('[data-scene]').forEach(b=>{
+  b.addEventListener('click', ()=> play(b.dataset.scene));
+});
+document.getElementById('replay').addEventListener('click', ()=> play(scene));
+
+const sp = document.getElementById('speed');
+sp.addEventListener('input', ()=>{
+  speed = parseFloat(sp.value);
+  document.getElementById('speedTxt').textContent = speed.toFixed(1) + '×';
+});
+
+window.addEventListener('resize', resize);
+
+resize();
+play('enable');
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
