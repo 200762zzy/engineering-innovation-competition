@@ -1,0 +1,41 @@
+name: 赛事消息周报
+
+on:
+  schedule:
+    # 每周一 01:00 UTC = 北京时间 09:00
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 抓取赛事消息
+        # 部分国内站点在境外 IP 下可能超时，失败不阻塞后续提交
+        continue-on-error: true
+        run: python tools/news_watch.py
+
+      - name: 提交新增
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news state
+          if git diff --staged --quiet; then
+            echo "本次没有新增条目"
+          else
+            git commit -m "chore(news): 自动归档 $(date -u +%F)"
+            git push
+          fi
