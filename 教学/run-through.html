@@ -236,10 +236,17 @@ let plan = [], totalDur=0, totalMove=0, totalAct=0, totalDist=0, blockedLegs=0;
 let speed=0.35, actScale=1, rate=2, clock=0, playing=true;
 let carry = [];        // 车上物料的色号
 let flash = null;      // {area:ring号, t:剩余秒}
+let tableAngle = 0;    // 转盘角度（弧度）
+let tableDir = 1;      // 转向：+1 / -1
+let tableSpeed = 2*Math.PI/8;   // 6-10 s/圈，取 8 s
+let tableMats = [1,5,6];        // 转盘三个位置上的色号，null = 空位
+let stacks = {coarse:[[],[],[]], temp:[[],[],[]]};   // 每个环上已放的色号
 
 function buildPlan(){
   plan = []; carry = [];
   totalMove=0; totalAct=0; totalDist=0; blockedLegs=0;
+  stacks = {coarse:[[],[],[]], temp:[[],[],[]]};
+  tableMats = [CODE.g1[0], CODE.g1[1], CODE.g1[2]];
   let cur = LAYOUT.start;
   let used = {coarse:[0,0,0], temp:[0,0,0]};   // 每个环上已放几个
 
@@ -406,10 +413,33 @@ function drawField(){
     ctx.fillRect(px(p.x-START/2), py(p.y+START/2), START*S, START*S);
   });
 
-  // 原料区
+  // 原料区转盘（真实旋转，料跟着走）
   ctx.beginPath(); ctx.arc(px(P.raw.x), py(P.raw.y), DISK/2*S, 0, Math.PI*2);
   ctx.fillStyle = '#e3eaf0'; ctx.fill();
   ctx.strokeStyle = '#6b7a88'; ctx.lineWidth = 1.3; ctx.stroke();
+  // 转盘上的三条辐条，让旋转看得出来
+  for (let i=0;i<3;i++){
+    const a = tableAngle + i*2*Math.PI/3;
+    ctx.beginPath();
+    ctx.moveTo(px(P.raw.x), py(P.raw.y));
+    ctx.lineTo(px(P.raw.x + Math.cos(a)*DISK/2), py(P.raw.y + Math.sin(a)*DISK/2));
+    ctx.strokeStyle='rgba(107,122,136,.45)'; ctx.lineWidth=1; ctx.stroke();
+  }
+  // 三个物料位（120°），有料就画彩色，没料画空心
+  for (let i=0;i<3;i++){
+    const a = tableAngle + i*2*Math.PI/3 - Math.PI/2;
+    const rr = DISK/4;
+    const mx = P.raw.x + Math.cos(a)*rr, my = P.raw.y + Math.sin(a)*rr;
+    const c = tableMats[i];
+    ctx.beginPath(); ctx.arc(px(mx), py(my), Math.max(4, 24*S), 0, Math.PI*2);
+    if (c === null){
+      ctx.fillStyle='#cfd8e0'; ctx.fill();
+      ctx.strokeStyle='#9aa9b6'; ctx.lineWidth=1; ctx.stroke();
+    } else {
+      ctx.fillStyle = COLORS[c].hex; ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.stroke();
+    }
+  }
 
   drawArea(P.temp.x, P.temp.y, AREA_H, AREA_W, 'v', 'temp');
   drawArea(P.coarse.x, P.coarse.y, AREA_W, AREA_H, 'h', 'coarse');
@@ -444,15 +474,37 @@ function drawArea(cx, cy, w, h, dir, key){
     const oy = dir==='h' ? 0 : (i-1)*gap;
     const ringNo = i+1;
     const on = flash && flash.area === key && flash.ring === ringNo && flash.t > 0;
-    ctx.beginPath(); ctx.arc(px(cx+ox), py(cy+oy), 20*S, 0, Math.PI*2);
+    const gx = px(cx+ox), gy = py(cy+oy), R = 45*S;
+
+    ctx.beginPath(); ctx.arc(gx, gy, R, 0, Math.PI*2);
     ctx.strokeStyle = on ? '#ffd166' : '#aeb9c4';
     ctx.lineWidth = on ? 2.4 : 1;
     if (on){ ctx.save(); ctx.shadowColor='#ffd166'; ctx.shadowBlur=12; }
     ctx.stroke();
     if (on) ctx.restore();
+
+    // 已经放上去的物料：留在环上，第二层往上叠
+    const stack = (stacks[key] && stacks[key][i]) || [];
+    const rr = Math.max(4, 28*S);
+    stack.forEach((c, k)=>{
+      ctx.beginPath();
+      ctx.arc(gx, gy - k*rr*1.6, rr, 0, Math.PI*2);
+      ctx.fillStyle = COLORS[c].hex; ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.stroke();
+    });
+
+    // 环号写在环外，避免被物料盖住
     ctx.fillStyle = on ? '#ffd166' : '#6f7c88';
     ctx.font='9.5px Consolas'; ctx.textAlign='center';
-    ctx.fillText(String(ringNo), px(cx+ox), py(cy+oy)+3.5);
+    ctx.fillText(String(ringNo), gx, gy + R + 11);
+  }
+
+  // 叠层提示
+  const anyStack = ['coarse','temp'].some(k2 =>
+    stacks[k2] && stacks[k2].some(a => a.length > 1));
+  if (anyStack && key === 'temp'){
+    ctx.fillStyle='#8a94a0'; ctx.font='9px "Microsoft YaHei"'; ctx.textAlign='center';
+    ctx.fillText('上层=第二批码垛', px(cx), py(cy) - AREA_W/2*S*0.5);
   }
 }
 
@@ -518,7 +570,7 @@ function drawTrace(){
 }
 
 function drawRobot(x, y){
-  const r = Math.max(8, 110*S);
+  const r = Math.max(8, 135*S);
   ctx.save();
   ctx.shadowColor='#ff9f43'; ctx.shadowBlur=14;
   ctx.beginPath(); ctx.arc(px(x), py(y), r, 0, Math.PI*2);
@@ -532,7 +584,7 @@ function drawRobot(x, y){
     const a = -Math.PI/2 + (i-(n-1)/2)*0.5;
     const rr = r + 9;
     ctx.beginPath();
-    ctx.arc(px(x)+Math.cos(a)*rr, py(y)+Math.sin(a)*rr, Math.max(4, 9*S*2), 0, Math.PI*2);
+    ctx.arc(px(x)+Math.cos(a)*rr, py(y)+Math.sin(a)*rr, Math.max(4, 22*S), 0, Math.PI*2);
     ctx.fillStyle = COLORS[carry[i]].hex; ctx.fill();
     ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.stroke();
   }
@@ -540,17 +592,36 @@ function drawRobot(x, y){
 
 /* 每步进入/退出时更新携带状态 */
 let lastStepIdx = -1, lastStep = null;
+let lastBatch = 1;
+
 function syncCarry(idx, p){
   if (idx === lastStepIdx) return;
-  // 离开上一步
+
+  // 离开上一个放置动作 → 车上少一个
   if (lastStep && (lastStep.step === 'place' || lastStep.step === 'stack')){
     carry = carry.slice(1);
   }
-  // 进入这一步
-  if (p && p.step === 'pick') carry.push(p.color);
+
+  // 进入取料：从转盘上真的拿走一个
+  if (p && p.step === 'pick'){
+    if (p.batch !== lastBatch){
+      tableMats = p.batch === 2 ? [CODE.g3[0], CODE.g3[1], CODE.g3[2]]
+                                : [CODE.g1[0], CODE.g1[1], CODE.g1[2]];
+      lastBatch = p.batch;
+    }
+    let k = tableMats.findIndex(c => c === p.color);
+    if (k < 0) k = tableMats.findIndex(c => c !== null);
+    if (k >= 0) tableMats[k] = null;
+    carry.push(p.color);
+  }
+
+  // 进入放置：料真的留在环上
   if (p && (p.step === 'place' || p.step === 'stack')){
+    const arr = stacks[p.area] && stacks[p.area][p.ring-1];
+    if (arr) arr.push(p.color);
     flash = {area: p.area, ring: p.ring, t: 3};
   }
+
   lastStepIdx = idx; lastStep = p;
 }
 
@@ -624,6 +695,10 @@ function randomLayout(){
 }
 function restart(){
   lastStepIdx = -1; lastStep = null; carry = []; flash = null;
+  lastBatch = 1;
+  tableAngle = 0;
+  tableDir = Math.random() < 0.5 ? 1 : -1;                 // 转向随机
+  tableSpeed = 2*Math.PI / (6 + Math.random()*4);          // 6-10 s/圈
   buildPlan(); clock = 0; playing = true; setCodeVisible(false); redraw();
 }
 
@@ -639,6 +714,7 @@ let last = performance.now();
 function loop(now){
   const dt = Math.min((now-last)/1000, 0.05);
   last = now;
+  tableAngle += tableDir * tableSpeed * dt;
   if (playing && totalDur > 0){
     clock += dt*rate;
     if (clock >= totalDur){ clock = totalDur; playing = false; }
