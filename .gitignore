@@ -67,3 +67,6 @@ reference of devices/42步进-STM32H7云台/总结件/00-五分钟上手.md
 reference of devices/42步进-STM32H7云台/总结件/01-硬件与接线.md
 reference of devices/42步进-STM32H7云台/总结件/02-代码导读.md
 reference of devices/42步进-STM32H7云台/总结件/03-对我们车的取舍.md
+
+# 代码开发仓库（独立 git 仓库，不并入本仓库）
+car-2027/
