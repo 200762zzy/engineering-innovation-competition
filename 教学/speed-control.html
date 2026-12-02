@@ -283,7 +283,7 @@ $('code').innerHTML =
 '    (<span class="k">uint8_t</span>)(spd10&gt;&gt;<span class="n">8</span>),  (<span class="k">uint8_t</span>)(spd10&amp;<span class="n">0xFF</span>),\n' +
 '    <span class="n">0x00</span>, <span class="n">0x6B</span>\n' +
 '};\n' +
-'<span class="f">zdt_send_split</span>(<span class="n">1</span>, d, <span class="n">8</span>);   <span class="c">// 8 字节 → 拆 2 帧</span>\n' +
+'<span class="f">zdt_send_split</span>(<span class="n">1</span>, d, <span class="n">8</span>);   <span class="c">// 8 字节 = Code+7 → 单帧</span>\n' +
 '\n' +
 '<span class="c">/* 别自己算梯形：加速度参数已经把斜率交给电机 */</span>\n' +
 '<span class="c">/* 上升时间 = 目标速度 / 加速度 = 1500/1000 = 1.5 s */</span>';

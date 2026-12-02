@@ -82,7 +82,7 @@
         <tr><th>项</th><th>Emm5.0</th><th>X</th></tr>
         <tr><td>速度单位</td><td class="e">RPM 整数<br>(0—3000)</td><td class="x">0.1 RPM<br>(0—3000.0)</td></tr>
         <tr><td>加速度</td><td class="e">档位 0—255<br>（按公式换算时间）</td><td class="x">RPM/S<br>0—65535</td></tr>
-        <tr><td>CAN 帧数</td><td class="e"><b>1 帧</b>（7 字节塞得下）</td><td class="x"><b>2 帧</b>（8 字节要拆）</td></tr>
+        <tr><td>CAN 帧</td><td class="e"><b>1 帧</b>，DLC=7</td><td class="x"><b>1 帧</b>，DLC=8</td></tr>
         <tr><td>力矩模式</td><td class="e">❌ 没有</td><td class="x">✅ F5 / C5</td></tr>
         <tr><td>闭环</td><td class="e">电压模式力矩环<br>+ 位置闭环</td><td class="x">力矩-速度-位置<br>三环 FOC</td></tr>
       </table>
@@ -117,11 +117,15 @@
       acc=200 → 2.8 ms/RPM → 84 RPM 只需 <b>0.24 秒</b><br>
       acc=0 → 手册特别注明：<b>不用曲线，直接启动</b>（不是最慢，是瞬起）</span><br><br>
 
-      <b>第 4 步 · 算总长，看要不要拆包</b><br>
-      协议规定：去掉地址后，<b>每 7 字节一包</b>，每包首字节重复功能码，包序号进 ID 低字节。<br>
-      · Emm：8 − 1(地址) = <b>7 字节</b> → 正好一包 → <b>1 帧</b><br>
-      · X&nbsp;&nbsp;&nbsp;：9 − 1(地址) = <b>8 字节</b> → 7 + 1 → <b>2 帧</b><br>
-      <span style="color:#ffb020">差这 1 个字节，就跨过了 7 字节的门槛——这才是"Emm 一帧、X 两帧"的真正原因。</span><br><br>
+<b>第 4 步 · 算总长，看要不要拆包</b><br>
+      协议规定：去掉地址后<b>整串（功能码 + 参数 + 校验）按每 7 字节一组切分</b>，
+      每组前面重复功能码，包数据 = <code>Code + 最多 7 字节</code>，包序号进 ID 低字节。<br>
+      · Emm：8 − 1(地址) = 7 字节 = 功能码 + <b>6 参数</b> → 一包，<b>DLC=7</b><br>
+      · X&nbsp;&nbsp;&nbsp;：9 − 1(地址) = 8 字节 = 功能码 + <b>7 参数</b> → 一包，<b>DLC=8</b><br>
+      <span style="color:#ffb020">所以两者都是<b>单帧</b>——差别只在 DLC，不在帧数。</span><br>
+      真正要拆包的是<b>更长的命令</b>：如 13 字节的位置模式，去掉地址 12 字节 → 2 帧
+      （第 0 包 Code+7，第 1 包 Code+余下）。<br>
+      <span style="color:#7f93a6">依据：手册 p.43「小于 8 字节命令」与 p.44「大于 8 字节命令」的 cangaroo 截图。</span><br><br>
 
       <b>第 5 步 · 补校验</b><br>
       最后一字节固定 <code>0x6B</code>（校验方式默认"固定值"，见手册 4.2 与 5.1）。
@@ -174,13 +178,12 @@ const EMM_SPEED = {
   reply: ['F6','02','6B'],
   note:'1500 RPM（整数）· 加速度 10 档'
 };
-// X 速度：Addr F6 方向 加速度H 加速度L 速度H 速度L 同步 6B → 去掉地址 8 字节 → 拆 2 帧
+// X 速度：Addr F6 方向 加速度H 加速度L 速度H 速度L 同步 6B → 去掉地址 8 字节 = Code+7 → 单帧（DLC=8）
 // 1500.0 RPM → 15000 = 0x3A98；加速度 1000 RPM/S = 0x03E8
 const X_SPEED = {
   serial: ['01','F6','01','03','E8','3A','98','00','6B'],
   packs: [
-    {id:0x0100, data:['F6','01','03','E8','3A','98','00']},
-    {id:0x0101, data:['F6','6B']}
+    {id:0x0100, data:['F6','01','03','E8','3A','98','00','6B']}
   ],
   reply: ['F6','02','6B'],
   note:'1500.0 RPM（0.1 单位 = 0x3A98）· 加速度 1000 RPM/S'
@@ -189,8 +192,7 @@ const X_SPEED = {
 const EMM_TORQUE = {
   serial: ['01','F5','01','00','C8','02','58','00','6B'],
   packs: [
-    {id:0x0100, data:['F5','01','00','C8','02','58','00']},
-    {id:0x0101, data:['F5','6B']}
+    {id:0x0100, data:['F5','01','00','C8','02','58','00','6B']}
   ],
   reply: ['F5','EE','6B'],
   fail:true,
@@ -199,8 +201,7 @@ const EMM_TORQUE = {
 const X_TORQUE = {
   serial: ['01','F5','01','00','C8','02','58','00','6B'],
   packs: [
-    {id:0x0100, data:['F5','01','00','C8','02','58','00']},
-    {id:0x0101, data:['F5','6B']}
+    {id:0x0100, data:['F5','01','00','C8','02','58','00','6B']}
   ],
   reply: ['F5','02','6B'],
   note:'X 固件支持力矩模式：斜率 200 mA/S，电流 600 mA'
@@ -415,14 +416,14 @@ speed:
 '    <span class="k">uint8_t</span>(spd10&gt;&gt;<span class="n">8</span>), <span class="k">uint8_t</span>(spd10&amp;<span class="n">0xFF</span>),\n' +
 '    <span class="n">0x00</span>, <span class="n">0x6B</span>\n' +
 '};\n' +
-'<span class="c">/* 8 字节 → 必须拆两帧 */</span>\n' +
+'<span class="c">/* 8 字节 = 功能码 + 7 参数 → 单帧（DLC=8） */</span>\n' +
 '<span class="f">can_send_split</span>(<span class="n">1</span>, x_speed, <span class="n">8</span>);',
 torque:
 '<span class="c">/* Emm5.0：没有力矩模式 —— 同一帧发过去只收到 EE */</span>\n' +
 '<span class="k">uint8_t</span> body[<span class="n">8</span>] = {\n' +
 '    <span class="n">0xF5</span>, <span class="n">0x01</span>, <span class="n">0x00</span>, <span class="n">0xC8</span>,\n' +
 '    <span class="n">0x02</span>, <span class="n">0x58</span>, <span class="n">0x00</span>, <span class="n">0x6B</span>\n' +
-'};                                   <span class="c">// 8 字节 → 拆 2 帧</span>\n' +
+'};                                   <span class="c">// 去掉地址 8 字节 → 单帧</span>\n' +
 '<span class="f">can_send_split</span>(<span class="n">1</span>, body, <span class="n">8</span>);\n' +
 '<span class="c">// 返回 F5 EE 6B → 命令不存在</span>\n' +
 '\n' +

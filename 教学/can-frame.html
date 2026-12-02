@@ -562,7 +562,7 @@ scenes.broadcast = function(){
 };
 
 scenes.split = function(){
-  note('<b>超过 7 字节必须拆包</b><br>' +
+  note('<b>参数超过 7 字节才拆包</b><br>' +
        '去掉地址后每 7 字节一包，<b>每包前面重复一次功能码</b>，包序号写进 ID 低字节，' +
        '校验码只在最后一包出现。');
   showCode('split');
