@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZDT 步进电机两种固件模式对比 · Emm5.0 vs X</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#182028; --line:#2a3642; --txt:#dbe6f0; --dim:#7f93a6;
+    --emm:#8b5cf6; --x:#22c55e; --warn:#ffb020; --bad:#ff5f56; --frame:#3aa2ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-size:15px;
+       font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  header{padding:12px 20px;border-bottom:1px solid var(--line);display:flex;
+         align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{font-size:19px;margin:0;font-weight:600}
+  header .sub{color:var(--dim);font-size:13px}
+  .wrap{display:grid;grid-template-columns:1fr 400px;gap:14px;padding:12px;
+        justify-content:center;align-items:start}
+  @media(max-width:1060px){.wrap{grid-template-columns:1fr;justify-items:center}}
+  .stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+  canvas{display:block;border-radius:6px;margin:0 auto}
+  .ctrl{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:8px;font-size:13.5px;color:var(--dim)}
+  button{background:#22303c;color:var(--txt);border:1px solid var(--line);border-radius:7px;
+         padding:7px 14px;font-size:13.5px;cursor:pointer;font-family:inherit}
+  button:hover{background:#2c3d4d}
+  button.on{background:#1d4e7a;border-color:#3aa2ff;color:#fff}
+  .side{display:flex;flex-direction:column;gap:11px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .card h2{font-size:12.5px;margin:0 0 9px;color:var(--dim);font-weight:600;letter-spacing:.06em}
+  .hex{font-family:Consolas,monospace;font-size:13px;line-height:2.2}
+  .hex .b{display:inline-block;background:#22303c;border-radius:4px;padding:1px 7px;margin:1px 2px;
+          border:1px solid transparent}
+  .hex .b.diff{border-color:var(--warn);color:var(--warn)}
+  .hex .b.chk{background:#3a2a1a;color:#ffb020}
+  .hex .tag{color:var(--dim);font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:5px 6px;border-bottom:1px solid #212b35;text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12.5px}
+  td.e{color:#c4b5fd} td.x{color:#86efac}
+  pre{margin:0;background:#121a22;border:1px solid var(--line);border-radius:8px;
+      padding:10px 12px;font-family:Consolas,monospace;font-size:12.6px;line-height:1.7;
+      overflow:auto;max-height:250px;white-space:pre;color:#c8d6e3}
+  pre .c{color:#5d7d8f} pre .k{color:#e08cd0} pre .n{color:#ffd166} pre .f{color:#7fd3ff}
+  .tips{font-size:13px;line-height:1.85;color:var(--dim)}
+  .tips b{color:var(--txt)}
+  .tips code{background:#22303c;padding:1px 5px;border-radius:4px;color:#ffd166;font-size:12.5px}
+  .badge{display:inline-block;padding:1px 7px;border-radius:4px;font-size:12px}
+  .b-e{background:rgba(139,92,246,.18);color:#c4b5fd;border:1px solid rgba(139,92,246,.4)}
+  .b-x{background:rgba(34,197,94,.15);color:#86efac;border:1px solid rgba(34,197,94,.4)}
+</style>
+</head>
+<body>
+<header>
+  <h1>同一颗电机，两种固件</h1>
+  <span class="sub">Emm5.0 vs X · 速度帧字节不同、帧数不同、能力也不同（ZDT_X42S 手册 1.3 / 5.1.2 / 5.3.5 / 5.3.7）</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="ctrl">
+      <button class="on" data-act="speed">① 发速度命令（1500 RPM）</button>
+      <button data-act="torque">② 发力矩命令（600 mA）</button>
+      <button id="replay">↻ 重播</button>
+      <span style="margin-left:auto">点按钮看两边的帧怎么跑</span>
+    </div>
+    <canvas id="cv"></canvas>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>帧分解（同一件事，两种写法）</h2>
+      <div class="hex" id="hexEmm"></div>
+      <div style="height:8px"></div>
+      <div class="hex" id="hexX"></div>
+    </div>
+
+    <div class="card">
+      <h2>关键差异</h2>
+      <table>
+        <tr><th>项</th><th>Emm5.0</th><th>X</th></tr>
+        <tr><td>速度单位</td><td class="e">RPM 整数<br>(0—3000)</td><td class="x">0.1 RPM<br>(0—3000.0)</td></tr>
+        <tr><td>加速度</td><td class="e">档位 0—255<br>（按公式换算时间）</td><td class="x">RPM/S<br>0—65535</td></tr>
+        <tr><td>CAN 帧数</td><td class="e"><b>1 帧</b>（7 字节塞得下）</td><td class="x"><b>2 帧</b>（8 字节要拆）</td></tr>
+        <tr><td>力矩模式</td><td class="e">❌ 没有</td><td class="x">✅ F5 / C5</td></tr>
+        <tr><td>闭环</td><td class="e">电压模式力矩环<br>+ 位置闭环</td><td class="x">力矩-速度-位置<br>三环 FOC</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>代码片段</h2>
+      <pre id="code"></pre>
+    </div>
+  </div>
+</div>
+
+<div style="padding:0 16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:14px" id="bottom">
+  <div class="card">
+    <h2>怎么判断手上一颗是哪种</h2>
+    <div class="tips">
+      <b>① 看屏幕第二行</b>（X42S）<br>
+      · 显示 <code>0.00err</code> → Emm<br>
+      · 显示 <code>0.0°</code> → X<br><br>
+      <b>② Y42 板看绿灯</b><br>
+      · 常亮 → Emm　· 每秒闪 1 次 → X<br><br>
+      <b>③ 菜单</b>：<code>FWTYPE</code> 里能直接看和改
+    </div>
+  </div>
+  <div class="card">
+    <h2>切换固件后必须知道的三件事</h2>
+    <div class="tips">
+      <b>1. 命令要整套换</b><br>
+      速度/位置/系统状态/驱动参数的格式都不一样，只改一处会得到 <code>EE</code>。<br><br>
+      <b>2. 首次上电行为不同</b><br>
+      X 固件会高速旋转几圈测磁链；Emm 可以选择不高转。<b>别以为是坏了。</b><br><br>
+      <b>3. 用法建议</b><br>
+      官方推荐：<b>Emm → 小车比赛</b>（刚性强、低速静音）；<b>X → 机械臂/大负载</b>（有力矩模式，但刚性一般）。
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+let W = 900, H = 400, DPR = 1;
+
+/* ── 两种固件的帧数据 ───────────────────── */
+// Emm 速度：Addr F6 方向 速度H 速度L 加速度档 同步 6B  → 去掉地址 7 字节 → 1 个 CAN 帧
+const EMM_SPEED = {
+  serial: ['01','F6','01','05','DC','0A','00','6B'],
+  packs: [
+    {id:0x0100, data:['F6','01','05','DC','0A','00','6B']}
+  ],
+  reply: ['F6','02','6B'],
+  note:'1500 RPM（整数）· 加速度 10 档'
+};
+// X 速度：Addr F6 方向 加速度H 加速度L 速度H 速度L 同步 6B → 去掉地址 8 字节 → 拆 2 帧
+// 1500.0 RPM → 15000 = 0x3A98；加速度 1000 RPM/S = 0x03E8
+const X_SPEED = {
+  serial: ['01','F6','01','03','E8','3A','98','00','6B'],
+  packs: [
+    {id:0x0100, data:['F6','01','03','E8','3A','98','00']},
+    {id:0x0101, data:['F6','6B']}
+  ],
+  reply: ['F6','02','6B'],
+  note:'1500.0 RPM（0.1 单位 = 0x3A98）· 加速度 1000 RPM/S'
+};
+// 力矩：Emm 没有这条命令（帧本身与 X 相同，但 Emm 会回 EE）
+const EMM_TORQUE = {
+  serial: ['01','F5','01','00','C8','02','58','00','6B'],
+  packs: [
+    {id:0x0100, data:['F5','01','00','C8','02','58','00']},
+    {id:0x0101, data:['F5','6B']}
+  ],
+  reply: ['F5','EE','6B'],
+  fail:true,
+  note:'Emm 固件没有力矩模式 → 返回 EE（命令不存在）'
+};
+const X_TORQUE = {
+  serial: ['01','F5','01','00','C8','02','58','00','6B'],
+  packs: [
+    {id:0x0100, data:['F5','01','00','C8','02','58','00']},
+    {id:0x0101, data:['F5','6B']}
+  ],
+  reply: ['F5','02','6B'],
+  note:'X 固件支持力矩模式：斜率 200 mA/S，电流 600 mA'
+};
+
+/* ── 场景与状态 ─────────────────────────── */
+let laneE, laneX, act = 'speed';
+
+function reset(which){
+  const isSpeed = which === 'speed';
+  laneE = {
+    name:'Emm5.0', color:'#8b5cf6', y:110,
+    packs: isSpeed ? EMM_SPEED.packs : EMM_TORQUE.packs,
+    reply: isSpeed ? EMM_SPEED.reply : EMM_TORQUE.reply,
+    fail: isSpeed ? false : true,
+    queue: [], flying: null, motorAngle:0, spinning:0,
+    status:'待机', statusColor:'#7f93a6'
+  };
+  laneX = {
+    name:'X', color:'#22c55e', y:270,
+    packs: isSpeed ? X_SPEED.packs : X_TORQUE.packs,
+    reply: isSpeed ? X_SPEED.reply : X_TORQUE.reply,
+    fail: false,
+    queue: [], flying: null, motorAngle:0, spinning:0,
+    status:'待机', statusColor:'#7f93a6'
+  };
+  [laneE, laneX].forEach(l=>{ l.queue = l.packs.slice(); });
+}
+
+function resize(){
+  const rect = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const size = Math.max(680, Math.min(rect.width - 20, 940));
+  W = size; H = 400;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  redraw();
+}
+
+const BUS_X0 = 70, BUS_X1 = () => W - 150;
+const MOTOR_X = () => W - 105;
+
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+function drawLane(l){
+  const x0 = BUS_X0, x1 = BUS_X1(), mx = MOTOR_X();
+
+  // 标题
+  ctx.fillStyle = l.color; ctx.font = 'bold 14px "Microsoft YaHei"'; ctx.textAlign = 'left';
+  ctx.fillText(l.name + ' 固件', x0, l.y - 46);
+
+  // 主控块
+  ctx.fillStyle = '#20303f'; ctx.strokeStyle = '#3aa2ff'; ctx.lineWidth = 1.6;
+  roundRect(x0 - 12, l.y - 20, 92, 40, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#dbe6f0'; ctx.font = '12px Consolas'; ctx.textAlign = 'center';
+  ctx.fillText('STM32H7', x0 + 34, l.y + 4);
+
+  // 总线
+  ctx.strokeStyle = l.color; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x0 + 82, l.y); ctx.lineTo(x1, l.y); ctx.stroke();
+
+  // 电机
+  ctx.save();
+  ctx.translate(mx, l.y);
+  ctx.rotate(l.motorAngle);
+  ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI*2);
+  ctx.fillStyle = '#1d2833'; ctx.fill();
+  ctx.strokeStyle = l.color; ctx.lineWidth = 2.4; ctx.stroke();
+  // 转子标记
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(26,0);
+  ctx.strokeStyle = l.color; ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+
+  // 状态文字
+  ctx.fillStyle = l.statusColor; ctx.font = '12px "Microsoft YaHei"'; ctx.textAlign = 'center';
+  ctx.fillText(l.status, mx, l.y + 56);
+
+  // 帧
+  if (l.flying) drawPacket(l.flying, l.y, l.color);
+}
+
+function drawPacket(p, y, color){
+  const w = Math.max(120, 40 + p.data.length * 26);
+  const x = p.x - w/2;
+  ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  roundRect(x, y - 21, w, 38, 8); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = color; ctx.font = 'bold 12px Consolas'; ctx.textAlign = 'left';
+  ctx.fillText('0x' + p.id.toString(16).toUpperCase().padStart(4,'0'), x + 8, y - 5);
+  ctx.fillStyle = '#dbe6f0'; ctx.font = '11.5px Consolas';
+  p.data.forEach((b,i)=>{
+    ctx.fillStyle = (b === '6B') ? '#ffb020' : '#9fb3c8';
+    ctx.fillText(b, x + 8 + i*26, y + 12);
+  });
+}
+
+function drawFrameCount(){
+  ctx.fillStyle = '#5c7085'; ctx.font = '12px "Microsoft YaHei"'; ctx.textAlign = 'left';
+  const e = laneE.packs.length, x = laneX.packs.length;
+  ctx.fillText(`Emm 需要 ${e} 帧`, BUS_X0, 30);
+  ctx.fillStyle = '#22c55e';
+  ctx.fillText(`X 需要 ${x} 帧`, BUS_X0 + 120, 30);
+}
+
+function redraw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#0f1419'; ctx.fillRect(0,0,W,H);
+  drawFrameCount();
+  drawLane(laneE);
+  drawLane(laneX);
+}
+
+/* ── 动画循环 ───────────────────────────── */
+let last = performance.now();
+const SPEED_PX = 320;
+
+function stepLane(l, dt){
+  if (!l.flying && l.queue.length){
+    const pk = l.queue.shift();
+    l.flying = {id:pk.id, data:pk.data, x:BUS_X0 + 82};
+  }
+  if (l.flying){
+    l.flying.x += SPEED_PX * dt;
+    if (l.flying.x >= MOTOR_X() - 40){
+      l.flying = null;
+      if (l.fail){
+        l.status = '收到 F5 → 返回 EE（无此命令）';
+        l.statusColor = '#ff5f56';
+        l.queue.length = 0;
+      } else if (l.queue.length === 0){
+        l.status = '返回 ' + l.reply.join(' ') + ' → 执行中';
+        l.statusColor = l.color;
+        l.spinning = 2.2;
+      } else {
+        l.status = '收包 ' + (l.packs.length - l.queue.length) + '/' + l.packs.length + '…';
+        l.statusColor = '#7f93a6';
+      }
+    }
+  }
+  if (l.spinning > 0){
+    l.spinning -= dt;
+    l.motorAngle += dt * 6;
+    if (l.spinning <= 0){
+      l.motorAngle = 0;
+      if (!l.fail) { l.status = '运行中'; l.statusColor = l.color; }
+    }
+  }
+}
+
+function loop(now){
+  const dt = Math.min((now-last)/1000, 0.05);
+  last = now;
+  stepLane(laneE, dt);
+  stepLane(laneX, dt);
+  redraw();
+  requestAnimationFrame(loop);
+}
+
+/* ── 帧分解面板 ─────────────────────────── */
+function showHex(){
+  const isSpeed = act === 'speed';
+  const E = isSpeed ? EMM_SPEED : EMM_TORQUE;
+  const X = isSpeed ? X_SPEED : X_TORQUE;
+
+  function block(bytes, diffIdx, chkIdx){
+    return bytes.map((b,i)=>{
+      let cls = 'b';
+      if (diffIdx.includes(i)) cls += ' diff';
+      if (chkIdx.includes(i)) cls += ' chk';
+      return `<span class="${cls}">${b}</span>`;
+    }).join('');
+  }
+  const emmDiff = isSpeed ? [3,4,5] : [];
+  const xDiff   = isSpeed ? [3,4,5,6] : [];
+
+  $('hexEmm').innerHTML =
+    '<span class="tag">Emm 串口</span> ' + block(E.serial, emmDiff, [E.serial.length-1]) +
+    '<div style="color:#7f93a6;font-size:12px;margin-top:2px">' + (E.note||'') + '</div>';
+
+  $('hexX').innerHTML =
+    '<span class="tag">X 串口</span> ' + block(X.serial, xDiff, [X.serial.length-1]) +
+    '<div style="color:#7f93a6;font-size:12px;margin-top:2px">' + (X.note||'') + '</div>';
+}
+
+/* ── 代码片段 ───────────────────────────── */
+const CODES = {
+speed:
+'<span class="c">/* Emm5.0：速度是 RPM 整数，加速度是 0—255 档 */</span>\n' +
+'<span class="k">uint8_t</span> emm_speed[<span class="n">7</span>] = {\n' +
+'    <span class="n">0xF6</span>,           <span class="c">// 功能码</span>\n' +
+'    <span class="n">0x01</span>,           <span class="c">// 方向 01=CCW</span>\n' +
+'    <span class="n">0x05</span>, <span class="n">0xDC</span>,     <span class="c">// 速度 1500 RPM（整数）</span>\n' +
+'    <span class="n">0x0A</span>,           <span class="c">// 加速度 10 档</span>\n' +
+'    <span class="n">0x00</span>,           <span class="c">// 同步：立即执行</span>\n' +
+'    <span class="n">0x6B</span>            <span class="c">// 校验</span>\n' +
+'};\n' +
+'<span class="c">/* 7 字节 + 功能码 = 8 → 一个 CAN 帧发完 */</span>\n' +
+'<span class="f">can_send</span>(<span class="n">1</span>, <span class="n">0</span>, emm_speed, <span class="n">7</span>);\n' +
+'\n' +
+'<span class="c">/* X：速度是 0.1RPM，加速度是 RPM/S */</span>\n' +
+'<span class="k">uint16_t</span> spd10 = <span class="n">1500</span> * <span class="n">10</span>;   <span class="c">// 15000 = 0x3A98</span>\n' +
+'<span class="k">uint8_t</span> x_speed[<span class="n">8</span>] = {\n' +
+'    <span class="n">0xF6</span>, <span class="n">0x01</span>,\n' +
+'    <span class="n">0x03</span>, <span class="n">0xE8</span>,     <span class="c">// 加速度 1000 RPM/S</span>\n' +
+'    <span class="k">uint8_t</span>(spd10&gt;&gt;<span class="n">8</span>), <span class="k">uint8_t</span>(spd10&amp;<span class="n">0xFF</span>),\n' +
+'    <span class="n">0x00</span>, <span class="n">0x6B</span>\n' +
+'};\n' +
+'<span class="c">/* 8 字节 → 必须拆两帧 */</span>\n' +
+'<span class="f">can_send_split</span>(<span class="n">1</span>, x_speed, <span class="n">8</span>);',
+torque:
+'<span class="c">/* Emm5.0：没有力矩模式 —— 同一帧发过去只收到 EE */</span>\n' +
+'<span class="k">uint8_t</span> body[<span class="n">8</span>] = {\n' +
+'    <span class="n">0xF5</span>, <span class="n">0x01</span>, <span class="n">0x00</span>, <span class="n">0xC8</span>,\n' +
+'    <span class="n">0x02</span>, <span class="n">0x58</span>, <span class="n">0x00</span>, <span class="n">0x6B</span>\n' +
+'};                                   <span class="c">// 8 字节 → 拆 2 帧</span>\n' +
+'<span class="f">can_send_split</span>(<span class="n">1</span>, body, <span class="n">8</span>);\n' +
+'<span class="c">// 返回 F5 EE 6B → 命令不存在</span>\n' +
+'\n' +
+'<span class="c">/* X：力矩模式可用（F5 力矩 / C5 力矩限速） */</span>\n' +
+'<span class="k">uint8_t</span> body[<span class="n">8</span>] = {\n' +
+'    <span class="n">0xF5</span>,\n' +
+'    <span class="n">0x01</span>,           <span class="c">// 符号 01=CCW</span>\n' +
+'    <span class="n">0x00</span>, <span class="n">0xC8</span>,     <span class="c">// 斜率 200 mA/S</span>\n' +
+'    <span class="n">0x02</span>, <span class="n">0x58</span>,     <span class="c">// 电流 600 mA</span>\n' +
+'    <span class="n">0x00</span>, <span class="n">0x6B</span>\n' +
+'};\n' +
+'<span class="f">can_send_split</span>(<span class="n">1</span>, body, <span class="n">8</span>);'
+};
+
+/* ── 交互 ───────────────────────────────── */
+function play(a){
+  act = a;
+  document.querySelectorAll('[data-act]').forEach(b=>b.classList.toggle('on', b.dataset.act === a));
+  reset(a);
+  showHex();
+  $('code').innerHTML = CODES[a];
+}
+document.querySelectorAll('[data-act]').forEach(b=>{
+  b.addEventListener('click', ()=> play(b.dataset.act));
+});
+$('replay').addEventListener('click', ()=> play(act));
+window.addEventListener('resize', resize);
+
+resize();
+play('speed');
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
