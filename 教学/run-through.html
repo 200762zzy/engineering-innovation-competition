@@ -261,7 +261,8 @@ function buildPlan(){
     return true;
   };
 
-  // ① 扫码
+  // ① 从启停区出发 → 开到二维码板前 → 扫码
+  move('qr', '→ 二维码板（扫码）');
   push({kind:'act', label:'读二维码', dur: 8*actScale, step:'scan'});
 
   for (const b of [1,2]){
