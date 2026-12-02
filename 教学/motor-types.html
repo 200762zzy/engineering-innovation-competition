@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>几种电机的区别 · 同一任务下的表现</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#182028; --line:#2a3642; --txt:#dbe6f0; --dim:#7f93a6;
+    --ideal:#3aa2ff; --step:#ffb020; --closed:#22c55e; --dc:#a78bfa;
+    --servo:#f472b6; --bldc:#38bdf8; --ac:#f97316;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-size:15px;
+       font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  header{padding:12px 20px;border-bottom:1px solid var(--line);display:flex;
+         align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{font-size:19px;margin:0;font-weight:600}
+  header .sub{color:var(--dim);font-size:13px}
+  .wrap{display:grid;grid-template-columns:1fr 400px;gap:14px;padding:12px;
+        justify-content:center;align-items:start}
+  @media(max-width:1080px){.wrap{grid-template-columns:1fr;justify-items:center}}
+  .stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+  canvas{display:block;border-radius:6px;margin:0 auto}
+  .ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;
+        font-size:13px;color:var(--dim)}
+  button{background:#22303c;color:var(--txt);border:1px solid var(--line);border-radius:7px;
+         padding:7px 13px;font-size:13.5px;cursor:pointer;font-family:inherit}
+  button:hover{background:#2c3d4d}
+  button.on{background:#1d4e7a;border-color:#3aa2ff}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-top:8px;color:var(--dim)}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+  .side{display:flex;flex-direction:column;gap:11px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .card h2{font-size:12.5px;margin:0 0 9px;color:var(--dim);font-weight:600;letter-spacing:.06em}
+  table{width:100%;border-collapse:collapse;font-size:12.6px}
+  th,td{padding:5px 5px;border-bottom:1px solid #212b35;text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12px}
+  tr.ours td{background:rgba(34,197,94,.08)}
+  .tips{font-size:13px;line-height:1.8;color:var(--dim)}
+  .tips b{color:var(--txt)}
+  .tips code{background:#22303c;padding:1px 5px;border-radius:4px;color:#ffd166;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>同一件任务，六种电机</h1>
+  <span class="sub">目标：转到第 10 圈，中途加一次负载 —— 看谁掉队、谁能补回来</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="ctrl">
+      <button class="on" id="playBtn">▶ 播放</button>
+      <button id="loadBtn">⚡ 在 3 s 处加负载</button>
+      <button id="resetBtn">↻ 重来</button>
+      <span style="margin-left:auto">曲线 = 位置（圈）随时间变化</span>
+    </div>
+    <canvas id="cv"></canvas>
+    <div class="legend">
+      <span><i style="background:#3aa2ff"></i>理想目标</span>
+      <span><i style="background:#ffb020"></i>开环步进</span>
+      <span><i style="background:#22c55e"></i>闭环步进（我们）</span>
+      <span><i style="background:#a78bfa"></i>直流减速+编码器</span>
+      <span><i style="background:#38bdf8"></i>无刷 BLDC</span>
+      <span><i style="background:#f472b6"></i>舵机</span>
+      <span><i style="background:#f97316"></i>交流伺服</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>特性对比</h2>
+      <table>
+        <tr><th>电机</th><th>低速力矩</th><th>高速</th><th>定位</th><th>丢步</th><th>成本</th></tr>
+        <tr><td style="color:#ffb020">开环步进</td><td>强</td><td>差</td><td>靠步数推算</td><td class="bad">会，且不自知</td><td>低</td></tr>
+        <tr class="ours"><td style="color:#22c55e">闭环步进</td><td>强</td><td>中</td><td>编码器实测</td><td style="color:#86efac">能发现并补偿</td><td>中</td></tr>
+        <tr><td style="color:#a78bfa">直流减速</td><td>中</td><td>中</td><td>需外挂编码器</td><td>不适用</td><td>低</td></tr>
+        <tr><td style="color:#38bdf8">无刷 BLDC</td><td>弱（低速）</td><td>好</td><td>需 FOC+传感器</td><td>不适用</td><td>中</td></tr>
+        <tr><td style="color:#f472b6">舵机</td><td>中</td><td>—</td><td>只能到角度</td><td>—</td><td>低</td></tr>
+        <tr><td style="color:#f97316">交流伺服</td><td>强</td><td>好</td><td>很准</td><td>不适用</td><td class="bad">高</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>为什么我们选闭环步进</h2>
+      <div class="tips">
+        1. <b>低速力矩大</b>——搬运车要慢慢对准环心，不是飙速度；<br>
+        2. <b>掉速能被发现</b>——编码器说"你没跟上"，而不是闷头走；<br>
+        3. <b>断电保持位置</b>——步进自带保持力矩，停车不用刹车；<br>
+        4. <b>便宜且好买</b>——比伺服便宜一个数量级。<br><br>
+        <span style="color:#ffb020">代价</span>：高速掉力矩、效率低、发热大——但我们 3 分钟只跑十几米，用不到高速。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>看曲线的要点</h2>
+      <div class="tips">
+        · <b>开环步进</b>在负载后<b>永久掉队</b>——它以为走到了，其实没到；<br>
+        · <b>闭环步进</b>掉一点就<b>追回来</b>（绿线回到蓝线）；<br>
+        · <b>舵机</b>走到 0.5 圈就<b>平了</b>——它只有 180°；<br>
+        · <b>伺服</b>几乎贴着理想线，但价格也是另一个量级。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+let W = 900, H = 400, DPR = 1;
+const PAD_L = 58, PAD_B = 40, PAD_T = 26;
+const T_WIN = 8, Y_MAX = 11;
+
+let t = 0, playing = false, loadAt = 3.0, loaded = false;
+let hist = [];
+
+const COLORS = {
+  ideal:'#3aa2ff', open:'#ffb020', closed:'#22c55e',
+  dc:'#a78bfa', bldc:'#38bdf8', servo:'#f472b6', ac:'#f97316'
+};
+
+function resize(){
+  const rect = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = Math.max(640, Math.min(rect.width - 20, 960));
+  H = 400;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  redraw();
+}
+
+/* ── 六种电机的行为模型（位置：圈） ── */
+function posIdeal(tm){
+  // 4 秒内线性走到 10 圈，之后保持
+  return 10 * Math.min(1, Math.max(0, tm/4));
+}
+function posOpen(tm){          // 开环步进：负载后丢步，永不恢复
+  let p = posIdeal(tm);
+  if (tm > loadAt) p -= 0.9;   // 丢 0.9 圈
+  return Math.max(0, p);
+}
+function posClosed(tm){        // 闭环步进：掉 0.35 圈，0.4 s 内追回
+  let p = posIdeal(tm);
+  if (tm > loadAt){
+    const dt = tm - loadAt;
+    const dip = 0.35 * Math.max(0, 1 - dt/0.4);
+    p -= dip;
+  }
+  return Math.max(0, p);
+}
+function posDC(tm){            // 直流减速：起停略慢 + 末端超调后回落
+  const base = 10 * Math.min(1, Math.max(0, (tm-0.25)/4.2));
+  let p = base;
+  if (tm > 4.4) p = 10 + 0.25 * Math.exp(-(tm-4.4)*6) - 0.0;
+  if (tm > loadAt && tm < loadAt+0.5) p -= 0.15 * (1-(tm-loadAt)/0.5);
+  return Math.max(0, p);
+}
+function posBLDC(tm){          // 无刷：启动略慢（低速弱），中段好
+  const p = 10 * Math.min(1, Math.max(0, (tm-0.5)/3.6));
+  return Math.max(0, p - (tm<0.5?0:0));
+}
+function posServo(tm){         // 舵机：只能到 180° = 0.5 圈
+  return 0.5 * Math.min(1, Math.max(0, tm/0.8));
+}
+function posAC(tm){            // 交流伺服：几乎完美
+  return 10 * Math.min(1, Math.max(0, (tm-0.05)/3.95));
+}
+
+const SERIES = [
+  {key:'ideal',  fn:posIdeal,  w:1.8, dash:[7,5]},
+  {key:'open',   fn:posOpen,   w:2.4},
+  {key:'closed', fn:posClosed, w:3.2},
+  {key:'dc',     fn:posDC,     w:2.0},
+  {key:'bldc',   fn:posBLDC,   w:2.0},
+  {key:'servo',  fn:posServo,  w:2.0, dash:[3,4]},
+  {key:'ac',     fn:posAC,     w:2.0}
+];
+
+function xOf(tm){ return PAD_L + (W - PAD_L - 22) * (tm / T_WIN); }
+function yOf(rev){ return (H - PAD_B) - (H - PAD_B - PAD_T) * (rev / Y_MAX); }
+
+function drawGrid(){
+  const x0 = PAD_L, x1 = W - 22, y0 = PAD_T, y1 = H - PAD_B;
+  ctx.strokeStyle = '#212b35'; ctx.lineWidth = 1;
+  for (let r = 0; r <= Y_MAX; r += 2){
+    const y = yOf(r);
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.fillStyle = '#5c7085'; ctx.font = '11.5px Consolas'; ctx.textAlign='right';
+    ctx.fillText(r + '圈', x0 - 8, y + 4);
+  }
+  for (let s = 0; s <= T_WIN; s++){
+    const x = xOf(s);
+    ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+    ctx.fillStyle = '#5c7085'; ctx.textAlign='center';
+    ctx.fillText(s + 's', x, y1 + 18);
+  }
+  ctx.strokeStyle = '#2a3642';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+
+  ctx.fillStyle = '#7f93a6'; ctx.font='12px "Microsoft YaHei"'; ctx.textAlign='left';
+  ctx.fillText('位置（圈）', x0 + 4, y0 - 7);
+
+  // 负载线
+  if (loaded){
+    const lx = xOf(loadAt);
+    ctx.strokeStyle = '#ff5f56'; ctx.setLineDash([5,4]); ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(lx, y0); ctx.lineTo(lx, y1); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ff8a80'; ctx.font = '12px "Microsoft YaHei"';
+    ctx.fillText('⚡ 负载', lx + 5, y0 + 14);
+  }
+}
+
+function redraw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#0f1419'; ctx.fillRect(0,0,W,H);
+  drawGrid();
+  if (!hist.length) return;
+
+  SERIES.forEach(s=>{
+    ctx.beginPath();
+    ctx.strokeStyle = COLORS[s.key];
+    ctx.lineWidth = s.w;
+    if (s.dash) ctx.setLineDash(s.dash);
+    hist.forEach((tm,i)=>{
+      const x = xOf(tm), y = yOf(s.fn(tm));
+      i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 末端圆点
+    const lastT = hist[hist.length-1];
+    const ex = xOf(lastT), ey = yOf(s.fn(lastT));
+    ctx.beginPath(); ctx.arc(ex, ey, 3.6, 0, Math.PI*2);
+    ctx.fillStyle = COLORS[s.key]; ctx.fill();
+  });
+
+  // 当前时刻标签
+  const lastT = hist[hist.length-1];
+  ctx.fillStyle = '#dbe6f0'; ctx.font = '13px Consolas'; ctx.textAlign='right';
+  ctx.fillText('t = ' + lastT.toFixed(1) + ' s', W - 22, PAD_T - 8);
+}
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min((now-last)/1000, 0.05);
+  last = now;
+  if (playing && t < T_WIN){
+    t += dt;
+    if (t >= loadAt) loaded = true;
+    hist.push(Math.min(t, T_WIN));
+  }
+  redraw();
+  requestAnimationFrame(loop);
+}
+
+$('playBtn').addEventListener('click', ()=>{
+  playing = !playing;
+  $('playBtn').textContent = playing ? '⏸ 暂停' : '▶ 播放';
+  $('playBtn').classList.toggle('on', playing);
+});
+$('loadBtn').addEventListener('click', ()=>{
+  loadAt = 3.0; loaded = true;
+  if (t < loadAt){ t = loadAt; }
+  reset(); playing = true;
+  $('playBtn').textContent = '⏸ 暂停';
+});
+$('resetBtn').addEventListener('click', ()=>{ reset(); playing = true;
+  $('playBtn').textContent = '⏸ 暂停'; });
+window.addEventListener('resize', resize);
+
+function reset(){
+  t = 0; hist = []; loaded = false; playing = false;
+  $('playBtn').textContent = '▶ 播放';
+  $('playBtn').classList.remove('on');
+}
+
+resize();
+t = 0; hist = [0];
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>

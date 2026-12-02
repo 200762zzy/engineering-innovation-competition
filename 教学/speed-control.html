@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>速度是怎么控制的 · 闭环步进</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#182028; --line:#2a3642; --txt:#dbe6f0; --dim:#7f93a6;
+    --target:#3aa2ff; --real:#ffb020; --ok:#27c93f; --bad:#ff5f56;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-size:15px;
+       font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  header{padding:12px 20px;border-bottom:1px solid var(--line);display:flex;
+         align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{font-size:19px;margin:0;font-weight:600}
+  header .sub{color:var(--dim);font-size:13px}
+  .wrap{display:grid;grid-template-columns:1fr 380px;gap:14px;padding:12px;
+        justify-content:center;align-items:start}
+  @media(max-width:1060px){.wrap{grid-template-columns:1fr;justify-items:center}}
+  .stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+  canvas{display:block;border-radius:6px;margin:0 auto}
+  .ctrl{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:8px;
+        font-size:13px;color:var(--dim)}
+  .ctrl input[type=range]{width:130px;vertical-align:middle}
+  .ctrl .val{color:var(--txt);font-family:Consolas,monospace;font-size:13px;
+             display:inline-block;min-width:86px}
+  button{background:#22303c;color:var(--txt);border:1px solid var(--line);border-radius:7px;
+         padding:7px 13px;font-size:13.5px;cursor:pointer;font-family:inherit}
+  button:hover{background:#2c3d4d}
+  button.on{background:#1d4e7a;border-color:#3aa2ff}
+  .side{display:flex;flex-direction:column;gap:11px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .card h2{font-size:12.5px;margin:0 0 9px;color:var(--dim);font-weight:600;letter-spacing:.06em}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .metric{background:#121a22;border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+  .metric .k{font-size:11.5px;color:var(--dim)}
+  .metric .v{font-family:Consolas,monospace;font-size:17px;color:#ffd166}
+  .metric .u{font-size:11.5px;color:var(--dim)}
+  pre{margin:0;background:#121a22;border:1px solid var(--line);border-radius:8px;
+      padding:10px 12px;font-family:Consolas,monospace;font-size:12.5px;line-height:1.7;
+      overflow:auto;max-height:250px;white-space:pre;color:#c8d6e3}
+  pre .c{color:#5d7d8f} pre .k{color:#e08cd0} pre .n{color:#ffd166} pre .f{color:#7fd3ff}
+  .tips{font-size:13px;line-height:1.85;color:var(--dim)}
+  .tips b{color:var(--txt)}
+  .tips code{background:#22303c;padding:1px 5px;border-radius:4px;color:#ffd166;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>速度是怎么控制的</h1>
+  <span class="sub">目标速度 → 梯形加减速 → 20 kHz 速度环 → 编码器反馈修正（ZDT X42S 手册 5.3.5 / 1.5）</span>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="ctrl">
+      <span>目标 <input type="range" id="vt" min="100" max="3000" step="50" value="1500">
+        <span class="val" id="vtV">1500 RPM</span></span>
+      <span>加速度 <input type="range" id="acc" min="200" max="8000" step="100" value="2000">
+        <span class="val" id="accV">2000 RPM/S</span></span>
+      <button id="load">⚡ 加负载</button>
+      <button id="stop">■ 停车</button>
+      <button id="replay">↻ 重来</button>
+    </div>
+    <canvas id="cv"></canvas>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>实时状态</h2>
+      <div class="metrics">
+        <div class="metric"><div class="k">实际转速</div><div class="v"><span id="vNow">0</span><span class="u"> RPM</span></div></div>
+        <div class="metric"><div class="k">脉冲频率</div><div class="v"><span id="fNow">0</span><span class="u"> Hz</span></div></div>
+        <div class="metric"><div class="k">线速度</div><div class="v"><span id="mNow">0.00</span><span class="u"> m/s</span></div></div>
+        <div class="metric"><div class="k">电流</div><div class="v"><span id="iNow">0</span><span class="u"> %</span></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>三个换算（必须会）</h2>
+      <div class="tips">
+        <b>① 转速 → 脉冲频率</b><br>
+        1.8° 电机 16 细分 = <b>3200 脉冲/圈</b><br>
+        <code>f = RPM ÷ 60 × 3200</code><br>
+        <span style="color:#8fc4ef">1500 RPM → 80000 Hz</span><br><br>
+
+        <b>② 转速 → 线速度</b><br>
+        <code>v = RPM ÷ 60 × π × 轮径</code><br>
+        <span style="color:#8fc4ef">Φ80 轮 · 1500 RPM → 6.28 m/s</span><br><br>
+
+        <b>③ 要跑多快 → 要多少 RPM</b><br>
+        反推：<code>RPM = v × 60 ÷ (π × 轮径)</code><br>
+        <span style="color:#8fc4ef">0.35 m/s → 84 RPM</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>代码：一条速度帧</h2>
+      <pre id="code"></pre>
+    </div>
+  </div>
+</div>
+
+<div style="padding:0 16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
+  <div class="card">
+    <h2>为什么不能"一步到位"</h2>
+    <div class="tips">
+      直接把目标速度从 0 给到 1500 RPM，等于要求电机<b>瞬间获得巨大加速度</b>：<br>
+      · 电流会冲到限流点（堵转保护容易触发）<br>
+      · 步进电机会<b>丢步</b>——转子跟不上磁场，位置就错了<br>
+      · 结构件承受冲击<br><br>
+      所以要按<b>加速度</b>爬坡，这就是图里那条斜线。
+    </div>
+  </div>
+  <div class="card">
+    <h2>闭环在补什么</h2>
+    <div class="tips">
+      点「⚡ 加负载」，看速度曲线<b>先掉一下再回来</b>：<br><br>
+      编码器发现实际转速低于目标 → 速度环加大电流 → 转速回升。<br><br>
+      这个过程每秒发生 <b>20000 次</b>（手册 1.5：速度环 20 kHz），所以你只会看到一个小坑，看不到"崩"。<br><br>
+      <b>开环步进做不到这一点</b>——它根本不知道自己在掉速。
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+let W = 900, H = 400, DPR = 1;
+const PAD_L = 62, PAD_B = 42, PAD_T = 28;
+
+/* 参数 */
+const PULSE_PER_REV = 3200;   // 1.8° × 16 细分
+const WHEEL_D = 0.08;         // 轮径 80 mm
+
+let vt = 1500, acc = 2000;    // 目标 RPM / 加速度 RPM/S
+let v = 0;                    // 实际 RPM
+let target = 0;               // 当前目标（停车时归零）
+let running = true, decel = false;
+let t = 0;
+let hist = [];                // {t, v, target}
+let loadUntil = -1, loadAmt = 0;
+let current = 0;              // 电流百分比（示意）
+
+const T_WIN = 8;              // 窗口 8 秒
+
+function resize(){
+  const rect = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = Math.max(600, Math.min(rect.width - 20, 940));
+  H = 400;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  redraw();
+}
+
+function reset(){
+  v = 0; target = vt; t = 0; hist = []; running = true; decel = false;
+  loadUntil = -1; current = 0;
+}
+
+/* 物理：梯形加减速 + 负载扰动 + 闭环回补 */
+function step(dt){
+  if (!running) return;
+  t += dt;
+
+  // 减速段
+  if (decel){
+    target = Math.max(0, target - 0);      // 目标已置 0
+    v = Math.max(0, v - acc*dt);
+    if (v <= 0){ v = 0; running = false; }
+  } else {
+    target = vt;
+    if (v < target) v = Math.min(target, v + acc*dt);
+    else if (v > target) v = Math.max(target, v - acc*dt);
+  }
+
+  // 负载：先掉速，闭环 0.35 s 内补回
+  if (t < loadUntil){
+    const dip = loadAmt * Math.exp(-(t - (loadUntil-1.2)) * 6);
+    v = Math.max(0, v - dip*60*dt*6);
+    current = Math.min(100, 55 + loadAmt*40);
+  } else {
+    current = Math.max(20, Math.min(100, v/vt*60 + 20));
+  }
+
+  hist.push({t, v, target});
+  if (hist.length > 4000) hist.shift();
+}
+
+function xOf(tm){ return PAD_L + (W - PAD_L - 24) * (tm / T_WIN); }
+function yOf(rpm){ return (H - PAD_B) - (H - PAD_B - PAD_T) * (rpm / 3200); }
+
+function drawGrid(){
+  const x0 = PAD_L, x1 = W - 24, y0 = PAD_T, y1 = H - PAD_B;
+  ctx.strokeStyle = '#212b35'; ctx.lineWidth = 1;
+  for (let r = 0; r <= 3200; r += 800){
+    const y = yOf(r);
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.fillStyle = '#5c7085'; ctx.font = '11.5px Consolas'; ctx.textAlign = 'right';
+    ctx.fillText(r, x0 - 8, y + 4);
+  }
+  for (let s = 0; s <= T_WIN; s += 1){
+    const x = xOf(s);
+    ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+    ctx.fillStyle = '#5c7085'; ctx.textAlign = 'center';
+    ctx.fillText(s + 's', x, y1 + 18);
+  }
+  ctx.strokeStyle = '#2a3642';
+  ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.stroke();
+
+  ctx.fillStyle = '#7f93a6'; ctx.font = '12px "Microsoft YaHei"'; ctx.textAlign = 'left';
+  ctx.fillText('转速 RPM', x0 + 4, y0 - 8);
+  ctx.fillText('时间', x1 - 40, y1 + 18);
+}
+
+function redraw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#0f1419'; ctx.fillRect(0,0,W,H);
+  drawGrid();
+
+  if (!hist.length){ return; }
+
+  // 目标线（虚线）
+  ctx.strokeStyle = '#3aa2ff'; ctx.lineWidth = 1.6; ctx.setLineDash([6,5]);
+  ctx.beginPath();
+  hist.forEach((p,i)=>{
+    const x = xOf(p.t), y = yOf(p.target);
+    i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+  });
+  ctx.stroke(); ctx.setLineDash([]);
+
+  // 实际线
+  ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  hist.forEach((p,i)=>{
+    const x = xOf(p.t), y = yOf(p.v);
+    i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+  });
+  ctx.stroke();
+
+  // 当前点
+  const last = hist[hist.length-1];
+  const cx = xOf(last.t), cy = yOf(last.v);
+  ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2);
+  ctx.fillStyle = '#ffb020'; ctx.fill();
+
+  // 图例
+  ctx.textAlign = 'left'; ctx.font = '12.5px "Microsoft YaHei"';
+  ctx.fillStyle = '#3aa2ff'; ctx.fillText('— 目标速度', W - 210, 22);
+  ctx.fillStyle = '#ffb020'; ctx.fillText('— 实际速度', W - 110, 22);
+
+  // 负载标记
+  if (t < loadUntil){
+    ctx.fillStyle = '#ff5f56'; ctx.font = '13px "Microsoft YaHei"';
+    ctx.fillText('⚡ 负载中', xOf(Math.max(0,last.t-0.6)) - 24, yOf(last.v) - 14);
+  }
+
+  // 面板数值
+  $('vNow').textContent = Math.round(last.v);
+  $('fNow').textContent = Math.round(last.v/60*PULSE_PER_REV);
+  $('mNow').textContent = (last.v/60*Math.PI*WHEEL_D).toFixed(2);
+  $('iNow').textContent = Math.round(current);
+}
+
+/* 代码片段 */
+$('code').innerHTML =
+'<span class="c">/* 速度模式 F6：F6 方向 加速度(2B) 速度(2B) 同步 6B */</span>\n' +
+'<span class="c">/* 目标 1500 RPM → 15000 = 0x3A98；加速度 1000 RPM/S → 0x03E8 */</span>\n' +
+'<span class="k">uint16_t</span> spd10 = target_rpm * <span class="n">10</span>;\n' +
+'<span class="k">uint16_t</span> acc_rps = <span class="n">1000</span>;\n' +
+'<span class="k">uint8_t</span> d[<span class="n">8</span>] = {\n' +
+'    <span class="n">0xF6</span>, <span class="n">0x00</span>,                      <span class="c">// 速度模式，CW</span>\n' +
+'    (<span class="k">uint8_t</span>)(acc_rps&gt;&gt;<span class="n">8</span>), (<span class="k">uint8_t</span>)(acc_rps&amp;<span class="n">0xFF</span>),\n' +
+'    (<span class="k">uint8_t</span>)(spd10&gt;&gt;<span class="n">8</span>),  (<span class="k">uint8_t</span>)(spd10&amp;<span class="n">0xFF</span>),\n' +
+'    <span class="n">0x00</span>, <span class="n">0x6B</span>\n' +
+'};\n' +
+'<span class="f">zdt_send_split</span>(<span class="n">1</span>, d, <span class="n">8</span>);   <span class="c">// 8 字节 → 拆 2 帧</span>\n' +
+'\n' +
+'<span class="c">/* 别自己算梯形：加速度参数已经把斜率交给电机 */</span>\n' +
+'<span class="c">/* 上升时间 = 目标速度 / 加速度 = 1500/1000 = 1.5 s */</span>';
+
+/* 交互 */
+$('vt').addEventListener('input', e=>{
+  vt = +e.target.value;
+  $('vtV').textContent = vt + ' RPM';
+  if (!decel) target = vt;
+});
+$('acc').addEventListener('input', e=>{
+  acc = +e.target.value;
+  $('accV').textContent = acc + ' RPM/S';
+});
+$('load').addEventListener('click', ()=>{
+  loadUntil = t + 1.2; loadAmt = 1.0;
+});
+$('stop').addEventListener('click', ()=>{
+  decel = true; target = 0; v = Math.min(v, vt);
+});
+$('replay').addEventListener('click', ()=>{ reset(); redraw(); });
+window.addEventListener('resize', resize);
+
+/* 主循环 */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min((now-last)/1000, 0.05);
+  last = now;
+  step(dt);
+  redraw();
+  requestAnimationFrame(loop);
+}
+
+reset();
+resize();
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>

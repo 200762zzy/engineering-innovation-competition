@@ -47,6 +47,8 @@
 | 每周有什么新消息 | [news/](news/README.md)（脚本自动更新） |
 | 想边看动画边学 CAN | [教学/can-frame.html](教学/can-frame.html)（双击打开，离线可用） |
 | 想看完整赛程怎么跑 | [教学/run-through.html](教学/run-through.html)（扫码→取料→落环，全程计时） |
+| 想懂电机速度怎么控 | [教学/speed-control.html](教学/speed-control.html)（梯形加减速 + 闭环补偿） |
+| 想分清步进/伺服/舵机 | [教学/motor-types.html](教学/motor-types.html)（六种电机同场对比） |
 | 报名、组队、奖项规则 | [docs/04-参赛规则与奖项](docs/04-参赛规则与奖项.md) |
 | 怎么提交、谁能改哪个目录 | [docs/11-推送规矩](docs/11-推送规矩.md) |
 | 我该干什么、要装什么软件 | [docs/12-分工与技能地图](docs/12-分工与技能地图.md) |
