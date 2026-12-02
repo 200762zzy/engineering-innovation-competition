@@ -75,7 +75,9 @@ foreach ($f in $md) {
         $linkChecked++
         $decoded = [uri]::UnescapeDataString($u.Trim('<', '>'))
         $target = if ($decoded.StartsWith('/')) { Join-Path $root $decoded.TrimStart('/') } else { Join-Path $dir $decoded }
-        if (-not (Test-Path $target)) { Say-Fail ("{0} 里的链接失效：{1}" -f $f.Path, $u) }
+    # %20 等 URL 编码要先解码，否则会把合法链接误判为失效
+    $decoded = [System.Uri]::UnescapeDataString($target)
+    if (-not (Test-Path $decoded)) { Say-Fail ("{0} 里的链接失效：{1}" -f $f.Path, $u) }
     }
 }
 Say-Ok ("文档链接检查完成，共 {0} 条" -f $linkChecked)
