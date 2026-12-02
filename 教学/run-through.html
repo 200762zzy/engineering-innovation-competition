@@ -271,18 +271,23 @@ function buildPlan(){
 
     for (let i=0;i<3;i++){
       push({kind:'act', label:'取第 '+(i+1)+' 个：'+COLORS[colors[i]].name,
-            dur: 8*actScale, step:'pick', color: colors[i], batch:b});
+            dur: 4*actScale, step:'pick', color: colors[i], batch:b});
     }
     move('coarse', '→ 粗加工区');
     for (let i=0;i<3;i++){
       push({kind:'act', label:'放 '+COLORS[colors[i]].name+' 到 '+rings[i]+' 号环',
-            dur: 12*actScale, step:'place', area:'coarse', ring:rings[i], color:colors[i], batch:b});
+            dur: 5*actScale, step:'place', area:'coarse', ring:rings[i], color:colors[i], batch:b});
+    }
+    // 规则：粗加工区放完要「再取回」，物料随车走，不能留在原地
+    for (let i=0;i<3;i++){
+      push({kind:'act', label:'取回 '+COLORS[colors[i]].name+'（'+rings[i]+' 号环）',
+            dur: 4*actScale, step:'repick', area:'coarse', ring:rings[i], color:colors[i], batch:b});
     }
     move('temp', '→ 暂存区');
     for (let i=0;i<3;i++){
       push({kind:'act',
             label:(b===2?'码垛 ':'暂存 ')+COLORS[colors[i]].name+' 到 '+rings[i]+' 号环',
-            dur: 12*actScale, step: b===2?'stack':'place', area:'temp', ring:rings[i], color:colors[i], batch:b});
+            dur: 5*actScale, step: b===2?'stack':'place', area:'temp', ring:rings[i], color:colors[i], batch:b});
     }
   }
 
@@ -350,6 +355,9 @@ function updateHud(){
   } else if (p.step === 'pick'){
     $('hud').innerHTML = '第 ' + p.batch + ' 批 · 取料：<span class="chip" style="background:' +
       COLORS[p.color].hex + '"></span><span class="hl">' + COLORS[p.color].name + '</span>';
+  } else if (p.step === 'repick'){
+    $('hud').innerHTML = '取回：<span class="chip" style="background:' + COLORS[p.color].hex + '"></span>' +
+      COLORS[p.color].name + ' ← <span class="hl">' + p.ring + ' 号环</span>（粗加工区，要带走）';
   } else if (p.step === 'place' || p.step === 'stack'){
     $('hud').innerHTML = (p.step==='stack'?'码垛：':'放置：') +
       '<span class="chip" style="background:' + COLORS[p.color].hex + '"></span>' +
@@ -620,6 +628,14 @@ function syncCarry(idx, p){
     const arr = stacks[p.area] && stacks[p.area][p.ring-1];
     if (arr) arr.push(p.color);
     flash = {area: p.area, ring: p.ring, t: 3};
+  }
+
+  // 进入取回：从粗加工区把料拿走，环上要变空
+  if (p && p.step === 'repick'){
+    const arr = stacks[p.area] && stacks[p.area][p.ring-1];
+    if (arr && arr.length) arr.pop();
+    carry.push(p.color);
+    flash = {area: p.area, ring: p.ring, t: 1.5};
   }
 
   lastStepIdx = idx; lastStep = p;
