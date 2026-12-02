@@ -280,6 +280,7 @@ function drawFrameCount(){
 function redraw(){
   ctx.clearRect(0,0,W,H);
   ctx.fillStyle = '#0f1419'; ctx.fillRect(0,0,W,H);
+  if (!laneE || !laneX) return;   // 初始化早于 resize 时不画，避免 undefined
   drawFrameCount();
   drawLane(laneE);
   drawLane(laneX);
@@ -416,6 +417,8 @@ document.querySelectorAll('[data-act]').forEach(b=>{
 $('replay').addEventListener('click', ()=> play(act));
 window.addEventListener('resize', resize);
 
+// 初始化顺序：先建场景数据，再 resize（resize 里会 redraw），最后播放
+reset('speed');
 resize();
 play('speed');
 requestAnimationFrame(loop);
