@@ -105,6 +105,90 @@
   </div>
 </div>
 
+<div style="padding:0 16px 16px">
+  <div class="card">
+    <h2>为什么会有这种特点：从内部结构看</h2>
+    <div style="display:grid;grid-template-columns:250px 1fr;gap:16px;align-items:start">
+      <div>
+        <svg width="240" height="240" viewBox="0 0 240 240">
+          <!-- 定子 -->
+          <circle cx="120" cy="120" r="104" fill="none" stroke="#3d5163" stroke-width="10"/>
+          <!-- 8 个定子齿（A 相蓝、B 相橙交替） -->
+          <g stroke="#3d5163" stroke-width="1">
+            <rect x="112" y="18"  width="16" height="26" fill="#3aa2ff" opacity=".85" transform="rotate(0 120 120)"/>
+            <rect x="112" y="18"  width="16" height="26" fill="#ffb020" opacity=".85" transform="rotate(45 120 120)"/>
+            <rect x="112" y="18"  width="16" height="26" fill="#3aa2ff" opacity=".85" transform="rotate(90 120 120)"/>
+            <rect x="112" y="18"  width="16" height="26" fill="#ffb020" opacity=".85" transform="rotate(135 120 120)"/>
+            <rect x="112" y="18"  width="16" height="26" fill="#3aa2ff" opacity=".85" transform="rotate(180 120 120)"/>
+            <rect x="112" y="18"  width="16" height="26" fill="#ffb020" opacity=".85" transform="rotate(225 120 120)"/>
+            <rect x="112" y="18"  width="16" height="26" fill="#3aa2ff" opacity=".85" transform="rotate(270 120 120)"/>
+            <rect x="112" y="18"  width="16" height="26" fill="#ffb020" opacity=".85" transform="rotate(315 120 120)"/>
+          </g>
+          <!-- 转子（永磁齿状） -->
+          <circle cx="120" cy="120" r="58" fill="#1d2833" stroke="#22c55e" stroke-width="2"/>
+          <g stroke="#22c55e" stroke-width="3">
+            <line x1="120" y1="120" x2="120" y2="66"/>
+            <line x1="120" y1="120" x2="158" y2="82"/>
+            <line x1="120" y1="120" x2="174" y2="120"/>
+            <line x1="120" y1="120" x2="158" y2="158"/>
+            <line x1="120" y1="120" x2="120" y2="174"/>
+            <line x1="120" y1="120" x2="82" y2="158"/>
+            <line x1="120" y1="120" x2="66" y2="120"/>
+            <line x1="120" y1="120" x2="82" y2="82"/>
+          </g>
+          <circle cx="120" cy="120" r="10" fill="#22c55e"/>
+          <text x="8" y="232" fill="#7f93a6" font-size="11" font-family="Consolas">A相</text>
+          <rect x="34" y="222" width="10" height="10" fill="#3aa2ff"/>
+          <text x="50" y="232" fill="#7f93a6" font-size="11" font-family="Consolas">B相</text>
+          <rect x="76" y="222" width="10" height="10" fill="#ffb020"/>
+          <text x="94" y="232" fill="#7f93a6" font-size="11" font-family="Consolas">转子齿</text>
+          <rect x="140" y="222" width="10" height="10" fill="#22c55e"/>
+        </svg>
+        <div style="font-size:12.5px;color:#7f93a6;line-height:1.7;margin-top:6px">
+          步进电机截面：<b style="color:#dbe6f0">定子 8 个磁极</b>（A/B 两相交替通电）+
+          <b style="color:#dbe6f0">转子永磁齿</b>。通电顺序决定磁场转到哪，转子被"吸"着走一格。<br>
+          1.8° 电机 = 一圈 <b style="color:#22c55e">200 个稳定位置</b>。
+        </div>
+      </div>
+
+      <div class="tips" style="font-size:13.2px">
+        <b>① 为什么步进"低速力矩大、高速掉力矩"</b><br>
+        力矩来自<b>定子磁场把转子齿吸住</b>，静止时力矩最大。但绕组是电感：电流上升遵守
+        <code>di/dt = U/L</code>。转速一高，每一步的时间变短，<b>电流还没建立就该换相了</b>——
+        磁场弱了，力矩自然掉。这就是页面上所有电机里，步进那条线在高速段会压下去的原因。<br><br>
+
+        <b>② 为什么开环步进"丢步了也不知道"</b><br>
+        它没有反馈元件。控制器只是<b>按脉冲数数</b>："我发了 3200 个脉冲，你就该在 1 圈"。
+        但过载时转子跟不上磁场，实际只转了 0.9 圈——控制器依然认为在 1 圈。
+        <b>误差是永久性的，而且它自己不报警。</b><br><br>
+
+        <b>③ 闭环步进多了什么</b><br>
+        尾部加了一颗 <b>AMR 磁编码器</b>（手册 1.5：V2.0 为 16 位）+ 20 kHz 三环控制。
+        它同时知道"我想让它到哪"和"它实际在哪"，两者一减就是位置误差——
+        于是能<b>补</b>（页面上绿线追回蓝线），也能<b>报警</b>。<br><br>
+
+        <b>④ 为什么直流电机要减速箱</b><br>
+        直流的力矩与电流成正比（<code>T = Kt·I</code>），但转速由电压决定。想要"慢而有力"，
+        只能靠<b>齿轮减速</b>把转速换力矩。代价是<b>齿隙</b>——正反转切换时有一段空行程，
+        所以定位要靠外部编码器，且停止时有惯性、会超调（页面上紫线的那个小峰）。<br><br>
+
+        <b>⑤ 为什么舵机只能到 180°</b><br>
+        内部是「小直流电机 + 减速齿轮 + <b>电位器</b>」的闭环。电位器的量程就只有约半圈，
+        所以它天生只能到 180°——**不是软件限制，是反馈元件决定的**。<br><br>
+
+        <b>⑥ 为什么无刷低速弱、高速强</b><br>
+        没有电刷，靠电子换向。高速时不受电刷火花和磨损限制，效率高；
+        但低速时反电动势小、位置信号弱，必须上 <b>FOC + 位置反馈</b>才能平稳，否则抖。
+      </div>
+    </div>
+
+    <div class="tips" style="margin-top:14px;padding-top:12px;border-top:1px solid #212b35">
+      <b>落到我们车上</b>：场地上要 0.35 m/s → 换算成 <b>84 RPM</b>，正好落在步进"低速大扭矩"的舒适区；
+      而且搬运要"停准、不掉步"，所以选 <b>闭环步进</b>——它的结构天然满足这两条，价格又只有伺服的零头。
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
 "use strict";
