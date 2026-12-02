@@ -83,7 +83,7 @@ Say-Ok ("文档链接检查完成，共 {0} 条" -f $linkChecked)
 # ── 4. 提交信息 ─────────────────────────────────────────
 $lastMsg = (git log -1 --pretty=%s 2>$null)
 if ($lastMsg) {
-    if ($lastMsg -match '^(docs|feat|fix|ref|research|chore)(\(.+\))?:\s*\S') { Say-Ok "上一条提交信息格式正确" }
+    if ($lastMsg -match '^(docs|feat|fix|ref|research|chore|cad|vision)(\(.+\))?:\s*\S') { Say-Ok "上一条提交信息格式正确" }
     else { Say-Warn ("上一条提交信息不符合「类型: 说明」格式：{0}" -f $lastMsg) }
 }
 
