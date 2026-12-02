@@ -95,6 +95,40 @@
   </div>
 </div>
 
+<div style="padding:0 16px 14px">
+  <div class="card">
+    <h2>这些字节是怎么推导出来的</h2>
+    <div class="tips" style="font-size:13.2px">
+      <b>第 1 步 · 定字段宽度</b>（从手册 5.3.7 / 5.3.5 的表格抄）<br>
+      Emm：地址(1) + F6(1) + 方向(1) + <b>速度(2)</b> + <b>加速度(1)</b> + 同步(1) + 校验(1) = <b>8 字节</b><br>
+      X&nbsp;&nbsp;&nbsp;：地址(1) + F6(1) + 方向(1) + <b>加速度(2)</b> + <b>速度(2)</b> + 同步(1) + 校验(1) = <b>9 字节</b><br>
+      <span style="color:#8fc4ef">差别就在加速度：Emm 只给 1 字节（档位），X 给 2 字节（RPM/S）。</span><br><br>
+
+      <b>第 2 步 · 速度换算</b><br>
+      · <b>Emm</b>：单位就是 RPM，1500 直接转十六进制 → <code>1500 = 0x05DC</code> → 填 <code>05 DC</code><br>
+      · <b>X</b>：单位是 0.1 RPM，先乘 10 → <code>1500×10 = 15000 = 0x3A98</code> → 填 <code>3A 98</code><br>
+      <span style="color:#ffb020">少乘这 10 倍，车就跑成 150 RPM。</span><br><br>
+
+      <b>第 3 步 · 加速度换算</b><br>
+      · <b>X</b>：单位 RPM/S，1000 直接转 → <code>1000 = 0x03E8</code> → 填 <code>03 E8</code><br>
+      · <b>Emm</b>：单位是"档位"，要按手册公式反推时间：<br>
+      <code>每 (256 − acc) × 50 µs 变化 1 RPM</code><br>
+      <span style="color:#8fc4ef">acc=10 → (256−10)×50µs = 12.3 ms/RPM → 爬到 1500 RPM 要 <b>18.5 秒</b>（太慢）<br>
+      acc=200 → 2.8 ms/RPM → 84 RPM 只需 <b>0.24 秒</b><br>
+      acc=0 → 手册特别注明：<b>不用曲线，直接启动</b>（不是最慢，是瞬起）</span><br><br>
+
+      <b>第 4 步 · 算总长，看要不要拆包</b><br>
+      协议规定：去掉地址后，<b>每 7 字节一包</b>，每包首字节重复功能码，包序号进 ID 低字节。<br>
+      · Emm：8 − 1(地址) = <b>7 字节</b> → 正好一包 → <b>1 帧</b><br>
+      · X&nbsp;&nbsp;&nbsp;：9 − 1(地址) = <b>8 字节</b> → 7 + 1 → <b>2 帧</b><br>
+      <span style="color:#ffb020">差这 1 个字节，就跨过了 7 字节的门槛——这才是"Emm 一帧、X 两帧"的真正原因。</span><br><br>
+
+      <b>第 5 步 · 补校验</b><br>
+      最后一字节固定 <code>0x6B</code>（校验方式默认"固定值"，见手册 4.2 与 5.1）。
+    </div>
+  </div>
+</div>
+
 <div style="padding:0 16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:14px" id="bottom">
   <div class="card">
     <h2>怎么判断手上一颗是哪种</h2>
