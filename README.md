@@ -43,6 +43,7 @@
 | 看官方某一页的原文 | `assets/rules/` 下的 PDF；每条要点带页码的摘要在 [research/2027-赛项规则摘要](research/2027-赛项规则摘要.md) |
 | 找开源整车 / 参考代码 | [research/开源方案调研](research/开源方案调研.md)、`reference of devices/` |
 | 打印检具、物料、场地、转盘 | [cad/检具与场地说明](cad/检具与场地说明.md) · [cad/转盘](cad/turntable/README.md) |
+| 找 42 电机/支架/驱动外壳的三维模型 | [3d模型/](3d模型/README.md)（STEP，含 L23—L60 五种机身长度） |
 | 江西省赛什么时候 | [docs/08-江西省赛](docs/08-江西省赛.md) |
 | 每周有什么新消息 | [news/](news/README.md)（脚本自动更新） |
 | 想边看动画边学 CAN | [教学/can-frame.html](教学/can-frame.html)（双击打开，离线可用） |
@@ -104,7 +105,8 @@
 ├─ research/                规则精读与开源调研
 ├─ reference of devices/    器件参考（原件 / 总结件 两分）
 ├─ 教学/                    可视化课件（HTML 动画，双击即看）
-├─ cad/                     检具、场地模板、物料模型（大文件不入库）
+├─ cad/                     自制件：检具、场地模板、物料、转盘
+├─ 3d模型/                  第三方标准件：42 步进电机/支架/驱动外壳（STEP，Apache 2.0）
 ├─ news/  state/            每周自动抓取的赛事消息与其去重状态
 ├─ tools/                   脚本：PDF 提取、STL 生成、消息抓取
 ├─ .github/workflows/       每周一 09:00 自动抓取

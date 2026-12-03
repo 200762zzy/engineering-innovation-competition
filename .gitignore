@@ -16,6 +16,10 @@ tmp/
 *.step
 *.STP
 *.stp
+
+# 例外：3d模型/ 存的是标准件单件模型（单文件 <5 MB），允许入库
+!3d模型/**/*.STEP
+!3d模型/**/*.step
 *.SLDASM
 *.sldasm
 *.x_t
