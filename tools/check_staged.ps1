@@ -44,11 +44,11 @@ foreach ($f in $files) {
 }
 
 # ── 2. 只读目录 ─────────────────────────────────────────
-$protected = @('assets/rules/', 'assets/guides/', 'assets/figures/')
+$protected = @('智能搬运参赛资料/')
 foreach ($f in $files) {
     foreach ($p in $protected) {
         if ($f.Path -like "$p*") {
-            if ($f.Status -eq 'A') { Say-Ok ("新增官方文件：{0}（记得登记 assets/SOURCES.md）" -f $f.Path) }
+            if ($f.Status -eq 'A') { Say-Ok ("新增官方文件：{0}（记得登记 智能搬运参赛资料/SOURCES.md）" -f $f.Path) }
             else { Say-Fail ("{0} 被{1}，官方原件只增不改" -f $f.Path,
                 $(if ($f.Status -eq 'D') { '删除' } else { '修改' })) }
         }
