@@ -17,6 +17,8 @@
 
 上位机软件见[达妙 DMTool 发布仓库](https://github.com/dmBots/motor-debugging-tool)，二次开发例程见[达妙 motor-sdk](https://github.com/dmBots/motor-sdk)。已下载 **Linux x86_64 DMTool 2.2.4.0** 到本机 `本机软件/`，并解压出 AppImage；程序包约 51 MB，未入 Git。Windows/macOS 或其他架构的程序包按上游仓库选择下载。大型 STEP 模型未纳入本仓库。
 
+**本机 Ubuntu 启动入口**：[启动DMTool-Ubuntu.sh](启动DMTool-Ubuntu.sh)。在项目根目录执行 `bash 达妙J4310资料/启动DMTool-Ubuntu.sh`。本机直接运行 AppImage 报缺少 `libfuse.so.2`，即使仅在用户目录放入 FUSE 2 库，挂载仍报 `Operation not permitted`；启动脚本使用官方 AppImage 解包后的 `AppRun`，并设 `QT_QPA_PLATFORM=xcb`。2026-12-26 已看到“DM调试工具”窗口，但**未连接 USB-CAN 适配器或电机**。不要运行同目录的 `arch_lib_install.sh`，那是 Arch Linux 的 `pacman` 脚本，不适合本机 Ubuntu。FUSE 说明见 [AppImageKit 官方文档](https://github.com/AppImage/AppImageKit/wiki/FUSE)。
+
 ## 本机原版与版本说明
 
 `本机原版/` 保存三份超过 10 MB 的官方原版 PDF，供本机查看；`本机软件/` 保存 DMTool Linux 程序包及解压后的 AppImage。这两个目录不入 Git。`入库资料/` 中对应的三份“便览版”由原版经 Ghostscript `/ebook` 处理，页数未变，便于 GitHub 查看；**需要放大核对细线、图纸或正式留档时，以官方原版为准**。其他入库 PDF、图和曲线均按上游文件字节复制，没有改写。
